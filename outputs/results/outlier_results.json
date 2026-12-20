@@ -1,0 +1,62 @@
+[
+  {
+    "method": "Standard Deviation",
+    "threshold": 8.41,
+    "flagged": 582,
+    "flagged_pct": 1.0256,
+    "fraud_among_flagged": 48,
+    "precision_vs_fraud": 0.0825,
+    "recall_vs_fraud": 0.5053,
+    "f1_vs_fraud": 0.1418,
+    "roc_auc_score": 0.9236,
+    "pr_auc_score": 0.0822
+  },
+  {
+    "method": "IQR",
+    "threshold": 15.79,
+    "flagged": 587,
+    "flagged_pct": 1.0344,
+    "fraud_among_flagged": 19,
+    "precision_vs_fraud": 0.0324,
+    "recall_vs_fraud": 0.2,
+    "f1_vs_fraud": 0.0557,
+    "roc_auc_score": 0.9201,
+    "pr_auc_score": 0.0256
+  },
+  {
+    "method": "Z-Score",
+    "threshold": 22.42,
+    "flagged": 587,
+    "flagged_pct": 1.0344,
+    "fraud_among_flagged": 19,
+    "precision_vs_fraud": 0.0324,
+    "recall_vs_fraud": 0.2,
+    "f1_vs_fraud": 0.0557,
+    "roc_auc_score": 0.9189,
+    "pr_auc_score": 0.025
+  },
+  {
+    "method": "Isolation Forest",
+    "threshold": "contamination=0.002",
+    "flagged": 123,
+    "flagged_pct": 0.2168,
+    "fraud_among_flagged": 25,
+    "precision_vs_fraud": 0.2033,
+    "recall_vs_fraud": 0.2632,
+    "f1_vs_fraud": 0.2294,
+    "roc_auc_score": 0.9396,
+    "pr_auc_score": 0.1265
+  },
+  {
+    "method": "Local Outlier Factor",
+    "threshold": "contamination=0.002",
+    "flagged": 118,
+    "flagged_pct": 0.2079,
+    "fraud_among_flagged": 4,
+    "precision_vs_fraud": 0.0339,
+    "recall_vs_fraud": 0.0421,
+    "f1_vs_fraud": 0.0376,
+    "roc_auc_score": 0.8462,
+    "pr_auc_score": 0.022
+  }
+]

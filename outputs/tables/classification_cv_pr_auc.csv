@@ -1,0 +1,17 @@
+model,imbalance,cv_pr_auc_mean,cv_pr_auc_std
+Logistic Regression,None,0.7527,0.0325
+Logistic Regression,Class weights,0.7538,0.027
+Logistic Regression,SMOTE,0.7518,0.0273
+Logistic Regression,Random undersampling,0.5797,0.1189
+Decision Tree,None,0.7527,0.0313
+Decision Tree,Class weights,0.5384,0.0604
+Decision Tree,SMOTE,0.4304,0.0842
+Decision Tree,Random undersampling,0.041,0.0093
+Random Forest,None,0.8341,0.0314
+Random Forest,Class weights,0.825,0.0246
+Random Forest,SMOTE,0.8319,0.0352
+Random Forest,Random undersampling,0.7528,0.0504
+XGBoost,None,0.8531,0.0271
+XGBoost,Class weights,0.855,0.0302
+XGBoost,SMOTE,0.8512,0.0354
+XGBoost,Random undersampling,0.758,0.0762

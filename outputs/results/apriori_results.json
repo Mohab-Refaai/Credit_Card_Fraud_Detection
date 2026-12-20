@@ -1,0 +1,175 @@
+{
+  "n_transactions": 226980,
+  "n_items": 13,
+  "min_support": 0.01,
+  "min_confidence": 0.3,
+  "n_itemsets": 83,
+  "n_rules": 79,
+  "top_rules": [
+    {
+      "antecedents": "amount_above_p99",
+      "consequents": "amount_very_high",
+      "support": 0.010000881134901753,
+      "confidence": 1.0,
+      "lift": 5.0221258518452965,
+      "leverage": 0.008009517033337653,
+      "conviction": Infinity,
+      "matching_transactions": 2270,
+      "fraud_rate_pct": 0.264
+    },
+    {
+      "antecedents": "amount_very_low, day_1",
+      "consequents": "evening_18-24h",
+      "support": 0.041752577319587626,
+      "confidence": 0.418207493049733,
+      "lift": 1.2722278526855695,
+      "leverage": 0.008934102836851428,
+      "conviction": 1.1538123985064124,
+      "matching_transactions": 22661,
+      "fraud_rate_pct": 0.41
+    },
+    {
+      "antecedents": "amount_very_high, day_2",
+      "consequents": "afternoon_12-18h",
+      "support": 0.038183980967486125,
+      "confidence": 0.40330386226151704,
+      "lift": 1.1913779905009192,
+      "leverage": 0.006133715416221805,
+      "conviction": 1.1085729334144916,
+      "matching_transactions": 21490,
+      "fraud_rate_pct": 0.214
+    },
+    {
+      "antecedents": "amount_very_low",
+      "consequents": "evening_18-24h",
+      "support": 0.07704643580932241,
+      "confidence": 0.3846390709541196,
+      "lift": 1.1701094490928667,
+      "leverage": 0.011200940869466103,
+      "conviction": 1.0908710257542147,
+      "matching_transactions": 45466,
+      "fraud_rate_pct": 0.343
+    },
+    {
+      "antecedents": "amount_very_high",
+      "consequents": "afternoon_12-18h",
+      "support": 0.07754427702881311,
+      "confidence": 0.3894371183290557,
+      "lift": 1.150414996919831,
+      "leverage": 0.010138795323138744,
+      "conviction": 1.0833956790159822,
+      "matching_transactions": 45196,
+      "fraud_rate_pct": 0.219
+    },
+    {
+      "antecedents": "amount_low, day_1",
+      "consequents": "evening_18-24h",
+      "support": 0.036650806238435106,
+      "confidence": 0.3682928988843634,
+      "lift": 1.1203828044546233,
+      "leverage": 0.003938052978824096,
+      "conviction": 1.062643441385766,
+      "matching_transactions": 22588,
+      "fraud_rate_pct": 0.084
+    },
+    {
+      "antecedents": "amount_very_high, day_1",
+      "consequents": "afternoon_12-18h",
+      "support": 0.03936029606132699,
+      "confidence": 0.37686661604657046,
+      "lift": 1.1132811602515789,
+      "leverage": 0.004005079906916932,
+      "conviction": 1.0615402814291908,
+      "matching_transactions": 23706,
+      "fraud_rate_pct": 0.224
+    },
+    {
+      "antecedents": "amount_very_low, morning_6-12h",
+      "consequents": "day_2",
+      "support": 0.024786324786324785,
+      "confidence": 0.5426311728395061,
+      "lift": 1.1022491620006183,
+      "leverage": 0.002299281347492143,
+      "conviction": 1.1100571236300645,
+      "matching_transactions": 10368,
+      "fraud_rate_pct": 0.231
+    },
+    {
+      "antecedents": "amount_very_high, evening_18-24h",
+      "consequents": "day_1",
+      "support": 0.031218609569125033,
+      "confidence": 0.5590532544378698,
+      "lift": 1.101136834685373,
+      "leverage": 0.0028673560411789784,
+      "conviction": 1.1164488234436938,
+      "matching_transactions": 12675,
+      "fraud_rate_pct": 0.205
+    },
+    {
+      "antecedents": "amount_low",
+      "consequents": "evening_18-24h",
+      "support": 0.07060533967750462,
+      "confidence": 0.3534705220670945,
+      "lift": 1.0752916931203558,
+      "leverage": 0.0049437707011674575,
+      "conviction": 1.0382812088067066,
+      "matching_transactions": 45339,
+      "fraud_rate_pct": 0.093
+    },
+    {
+      "antecedents": "afternoon_12-18h, amount_medium",
+      "consequents": "day_2",
+      "support": 0.03536875495638382,
+      "confidence": 0.5288537549407115,
+      "lift": 1.0742630305478087,
+      "leverage": 0.002445016588185564,
+      "conviction": 1.0775964576602852,
+      "matching_transactions": 15180,
+      "fraud_rate_pct": 0.033
+    },
+    {
+      "antecedents": "amount_high, day_2",
+      "consequents": "afternoon_12-18h",
+      "support": 0.03513965988192792,
+      "confidence": 0.36307356154406406,
+      "lift": 1.0725358486051206,
+      "leverage": 0.0023765033612124856,
+      "conviction": 1.0385519391743863,
+      "matching_transactions": 21968,
+      "fraud_rate_pct": 0.096
+    },
+    {
+      "antecedents": "amount_high, evening_18-24h",
+      "consequents": "day_1",
+      "support": 0.03329368226275443,
+      "confidence": 0.5439821479988483,
+      "lift": 1.0714520948010533,
+      "leverage": 0.0022202610390679133,
+      "conviction": 1.0795508840801318,
+      "matching_transactions": 13892,
+      "fraud_rate_pct": 0.079
+    },
+    {
+      "antecedents": "afternoon_12-18h, amount_low",
+      "consequents": "day_2",
+      "support": 0.033280465239228126,
+      "confidence": 0.5261911395932015,
+      "lift": 1.0688544479185338,
+      "leverage": 0.002143891588776599,
+      "conviction": 1.0715407987092787,
+      "matching_transactions": 14356,
+      "fraud_rate_pct": 0.077
+    },
+    {
+      "antecedents": "amount_very_low, day_2",
+      "consequents": "evening_18-24h",
+      "support": 0.03529385848973478,
+      "confidence": 0.3512826134619601,
+      "lift": 1.0686358624314223,
+      "leverage": 0.002266838032614661,
+      "conviction": 1.0347794306234201,
+      "matching_transactions": 22805,
+      "fraud_rate_pct": 0.276
+    }
+  ]
+}

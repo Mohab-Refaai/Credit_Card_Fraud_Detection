@@ -1,0 +1,84 @@
+itemset,length,support
+day_1,1,0.507705524715834
+day_2,1,0.49229447528416603
+afternoon_12-18h,1,0.33851881223015245
+evening_18-24h,1,0.328720592122654
+morning_6-12h,1,0.2492730637060534
+amount_high,1,0.2008767292272447
+amount_very_low,1,0.20030839721561372
+amount_medium,1,0.1999471319058948
+amount_low,1,0.19974887655300028
+amount_very_high,1,0.19911886509824653
+"day_1, evening_18-24h",2,0.1771169266014627
+"afternoon_12-18h, day_2",2,0.1741651246805886
+"afternoon_12-18h, day_1",2,0.16435368754956384
+"day_2, evening_18-24h",2,0.15160366552119128
+"day_2, morning_6-12h",2,0.1260243193232884
+"day_1, morning_6-12h",2,0.12324874438276501
+"amount_very_high, day_1",2,0.10444091990483743
+"amount_high, day_1",2,0.10409287161864482
+"amount_very_low, day_2",2,0.1004714071724381
+"amount_low, day_2",2,0.10023350074896467
+"amount_medium, day_2",2,0.10012776456075426
+"amount_very_low, day_1",2,0.09983699004317562
+"amount_medium, day_1",2,0.09981936734514055
+"amount_low, day_1",2,0.09951537580403559
+"amount_high, day_2",2,0.09678385760859988
+"amount_very_high, day_2",2,0.09467794519340911
+night_0-6h,1,0.08348753194114018
+"afternoon_12-18h, amount_very_high",2,0.07754427702881311
+"amount_very_low, evening_18-24h",2,0.07704643580932241
+"amount_low, evening_18-24h",2,0.07060533967750462
+"afternoon_12-18h, amount_high",2,0.06946867565424267
+"afternoon_12-18h, amount_medium",2,0.0668781390430875
+"amount_medium, evening_18-24h",2,0.06402326196140629
+"afternoon_12-18h, amount_low",2,0.06324786324786325
+"afternoon_12-18h, amount_very_low",2,0.06137985725614591
+"amount_high, evening_18-24h",2,0.06120363027579522
+"amount_high, morning_6-12h",2,0.05586395277116927
+"amount_very_high, evening_18-24h",2,0.05584192439862543
+"amount_very_high, morning_6-12h",2,0.05462155255969689
+"amount_medium, morning_6-12h",2,0.04936117719622874
+"amount_very_low, morning_6-12h",2,0.045678033306899284
+"amount_low, morning_6-12h",2,0.04374834787205921
+"day_1, night_0-6h",2,0.04298616618204247
+"amount_very_low, day_1, evening_18-24h",3,0.041752577319587626
+"day_2, night_0-6h",2,0.04050136575909772
+"afternoon_12-18h, amount_very_high, day_1",3,0.03936029606132699
+"afternoon_12-18h, amount_very_high, day_2",3,0.038183980967486125
+"amount_low, day_1, evening_18-24h",3,0.036650806238435106
+"afternoon_12-18h, amount_medium, day_2",3,0.03536875495638382
+"amount_very_low, day_2, evening_18-24h",3,0.03529385848973478
+"afternoon_12-18h, amount_high, day_2",3,0.03513965988192792
+"afternoon_12-18h, amount_high, day_1",3,0.034329015772314744
+"amount_medium, day_1, evening_18-24h",3,0.03420125121156049
+"amount_low, day_2, evening_18-24h",3,0.03395453343906952
+"amount_high, day_1, evening_18-24h",3,0.03329368226275443
+"afternoon_12-18h, amount_low, day_2",3,0.033280465239228126
+"afternoon_12-18h, amount_very_low, day_2",3,0.0321922636355626
+"afternoon_12-18h, amount_medium, day_1",3,0.03150938408670367
+"amount_very_high, day_1, evening_18-24h",3,0.031218609569125033
+"afternoon_12-18h, amount_low, day_1",3,0.029967398008635123
+"amount_medium, day_2, evening_18-24h",3,0.029822010749845803
+"afternoon_12-18h, amount_very_low, day_1",3,0.02918759362058331
+"amount_high, day_1, morning_6-12h",3,0.028804299938320555
+"amount_very_high, day_1, morning_6-12h",3,0.027945193409110936
+"amount_high, day_2, evening_18-24h",3,0.027909948013040798
+"amount_high, day_2, morning_6-12h",3,0.02705965283284871
+"amount_very_high, day_2, morning_6-12h",3,0.026676359150585954
+"amount_medium, day_2, morning_6-12h",3,0.025240109260727818
+"amount_very_low, day_2, morning_6-12h",3,0.024786324786324785
+"amount_very_high, day_2, evening_18-24h",3,0.024623314829500396
+"amount_medium, day_1, morning_6-12h",3,0.024121067935500926
+"amount_low, day_2, morning_6-12h",3,0.02226187329280113
+"amount_low, night_0-6h",2,0.02214732575557318
+"amount_low, day_1, morning_6-12h",3,0.021486474579258084
+"amount_very_low, day_1, morning_6-12h",3,0.0208917085205745
+"amount_medium, night_0-6h",2,0.01968455370517226
+"amount_very_low, night_0-6h",2,0.016204070843246102
+"amount_high, night_0-6h",2,0.014340470526037536
+"amount_low, day_1, night_0-6h",3,0.011410696977707286
+"amount_very_high, night_0-6h",2,0.011111111111111112
+"amount_low, day_2, night_0-6h",3,0.010736628777865891
+amount_above_p99,1,0.010000881134901753
+"amount_above_p99, amount_very_high",2,0.010000881134901753

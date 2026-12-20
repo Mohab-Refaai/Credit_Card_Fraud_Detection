@@ -1,0 +1,6 @@
+method,threshold,flagged,flagged_pct,fraud_among_flagged,precision_vs_fraud,recall_vs_fraud,f1_vs_fraud,roc_auc_score,pr_auc_score
+Standard Deviation,8.41,582,1.0256,48,0.0825,0.5053,0.1418,0.9236,0.0822
+IQR,15.79,587,1.0344,19,0.0324,0.2,0.0557,0.9201,0.0256
+Z-Score,22.42,587,1.0344,19,0.0324,0.2,0.0557,0.9189,0.025
+Isolation Forest,contamination=0.002,123,0.2168,25,0.2033,0.2632,0.2294,0.9396,0.1265
+Local Outlier Factor,contamination=0.002,118,0.2079,4,0.0339,0.0421,0.0376,0.8462,0.022

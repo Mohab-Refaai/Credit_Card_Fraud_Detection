@@ -1,0 +1,30 @@
+{
+  "raw_shape": [
+    284807,
+    31
+  ],
+  "duplicates": {
+    "rows_before": 284807,
+    "duplicates": 1081,
+    "duplicates_by_class": {
+      "0": 1062,
+      "1": 19
+    },
+    "rows_after": 283726
+  },
+  "missing_total": 0,
+  "constant_columns": [],
+  "id_like_columns": [],
+  "impossible_values": {
+    "negative_amount": 0,
+    "negative_time": 0,
+    "time_over_48h": 0,
+    "non_binary_class": 0,
+    "non_finite": 0
+  },
+  "text_columns": [],
+  "train_rows": 226980,
+  "test_rows": 56746,
+  "train_frauds": 378,
+  "test_frauds": 95
+}

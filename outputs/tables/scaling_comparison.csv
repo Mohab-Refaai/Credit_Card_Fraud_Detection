@@ -1,0 +1,13 @@
+model,scaling,precision,recall,f1,pr_auc,fit_seconds
+Logistic Regression,none,0.8594,0.5789,0.6918,0.6819,30.2755
+Logistic Regression,standard,0.8462,0.5789,0.6875,0.692,1.051
+Logistic Regression,minmax,0.82,0.4316,0.5655,0.6612,0.9836
+Decision Tree,none,0.9054,0.7053,0.7929,0.6908,8.497
+Decision Tree,standard,0.9054,0.7053,0.7929,0.6908,8.5611
+Decision Tree,minmax,0.9054,0.7053,0.7929,0.6908,8.1774
+XGBoost,none,0.9268,0.8,0.8588,0.8207,5.3649
+XGBoost,standard,0.9268,0.8,0.8588,0.8207,5.4889
+XGBoost,minmax,0.9136,0.7789,0.8409,0.8198,5.3591
+"KNN (k=5, 30k train sample)",none,0.0,0.0,0.0,0.0039,
+"KNN (k=5, 30k train sample)",standard,0.8481,0.7053,0.7701,0.6744,
+"KNN (k=5, 30k train sample)",minmax,0.8784,0.6842,0.7692,0.6961,

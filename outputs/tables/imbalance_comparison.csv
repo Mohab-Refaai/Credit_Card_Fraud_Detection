@@ -1,0 +1,7 @@
+,f1,f1,f1,f1,pr_auc,pr_auc,pr_auc,pr_auc,precision,precision,precision,precision,recall,recall,recall,recall
+imbalance,Class weights,None,Random undersampling,SMOTE,Class weights,None,Random undersampling,SMOTE,Class weights,None,Random undersampling,SMOTE,Class weights,None,Random undersampling,SMOTE
+model,,,,,,,,,,,,,,,,
+Decision Tree,0.237,0.793,0.038,0.148,0.496,0.691,0.046,0.407,0.139,0.905,0.019,0.081,0.8,0.705,0.895,0.811
+Logistic Regression,0.106,0.688,0.095,0.1,0.672,0.692,0.59,0.675,0.056,0.846,0.05,0.053,0.874,0.579,0.874,0.874
+Random Forest,0.817,0.831,0.143,0.82,0.806,0.797,0.696,0.809,0.971,0.972,0.078,0.88,0.705,0.726,0.874,0.768
+XGBoost,0.859,0.852,0.11,0.724,0.821,0.828,0.708,0.81,0.927,0.973,0.059,0.661,0.8,0.758,0.874,0.8

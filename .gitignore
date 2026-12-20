@@ -1,0 +1,8 @@
+# dataset is 144 MB (> GitHub's 100 MB limit): downloaded automatically from the public mirror (see data/README.md)
+data/raw/creditcard.csv
+data/raw/*.part
+*.zip
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+outputs/*.log
