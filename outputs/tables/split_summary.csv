@@ -1,0 +1,4 @@
+,rows,share_pct,legitimate,fraud,fraud_pct
+train,226980,79.9997,226602,378,0.1665
+test,56746,20.0003,56651,95,0.1674
+total (after removing duplicates),283726,100.0,283253,473,0.1667

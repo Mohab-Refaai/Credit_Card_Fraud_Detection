@@ -1,0 +1,162 @@
+{
+  "split": [
+    {
+      "index": "train",
+      "rows": 226980,
+      "share_pct": 79.9997,
+      "legitimate": 226602,
+      "fraud": 378,
+      "fraud_pct": 0.1665
+    },
+    {
+      "index": "test",
+      "rows": 56746,
+      "share_pct": 20.0003,
+      "legitimate": 56651,
+      "fraud": 95,
+      "fraud_pct": 0.1674
+    },
+    {
+      "index": "total (after removing duplicates)",
+      "rows": 283726,
+      "share_pct": 100.0,
+      "legitimate": 283253,
+      "fraud": 473,
+      "fraud_pct": 0.1667
+    }
+  ],
+  "scores": [
+    {
+      "model": "Logistic Regression",
+      "imbalance": "Class weights",
+      "data": "train",
+      "accuracy": 0.9763547449114459,
+      "precision": 0.0615222358938302,
+      "recall": 0.9259259259259259,
+      "f1": 0.11537827591890555,
+      "roc_auc": 0.9897416870424611,
+      "pr_auc": 0.7424535666293323
+    },
+    {
+      "model": "Logistic Regression",
+      "imbalance": "Class weights",
+      "data": "test",
+      "accuracy": 0.9753110351390406,
+      "precision": 0.05638586956521739,
+      "recall": 0.8736842105263158,
+      "f1": 0.10593490746649649,
+      "roc_auc": 0.9656548079701293,
+      "pr_auc": 0.6719244530518994
+    },
+    {
+      "model": "Logistic Regression",
+      "imbalance": "Class weights",
+      "data": "5-fold CV (train)",
+      "accuracy": NaN,
+      "precision": NaN,
+      "recall": NaN,
+      "f1": NaN,
+      "roc_auc": NaN,
+      "pr_auc": 0.7538
+    },
+    {
+      "model": "Decision Tree",
+      "imbalance": "None",
+      "data": "train",
+      "accuracy": 0.9996387346902811,
+      "precision": 0.9596273291925466,
+      "recall": 0.8174603174603174,
+      "f1": 0.8828571428571429,
+      "roc_auc": 0.9566927450683993,
+      "pr_auc": 0.8661616868094408
+    },
+    {
+      "model": "Decision Tree",
+      "imbalance": "None",
+      "data": "test",
+      "accuracy": 0.9993832164381631,
+      "precision": 0.9054054054054054,
+      "recall": 0.7052631578947368,
+      "f1": 0.7928994082840237,
+      "roc_auc": 0.8913597474472044,
+      "pr_auc": 0.6908047974848224
+    },
+    {
+      "model": "Decision Tree",
+      "imbalance": "None",
+      "data": "5-fold CV (train)",
+      "accuracy": NaN,
+      "precision": NaN,
+      "recall": NaN,
+      "f1": NaN,
+      "roc_auc": NaN,
+      "pr_auc": 0.7527
+    },
+    {
+      "model": "Random Forest",
+      "imbalance": "None",
+      "data": "train",
+      "accuracy": 1.0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "roc_auc": 1.0,
+      "pr_auc": 1.0
+    },
+    {
+      "model": "Random Forest",
+      "imbalance": "None",
+      "data": "test",
+      "accuracy": 0.9995065731505305,
+      "precision": 0.971830985915493,
+      "recall": 0.7263157894736842,
+      "f1": 0.8313253012048193,
+      "roc_auc": 0.9283701964660818,
+      "pr_auc": 0.797327743618871
+    },
+    {
+      "model": "Random Forest",
+      "imbalance": "None",
+      "data": "5-fold CV (train)",
+      "accuracy": NaN,
+      "precision": NaN,
+      "recall": NaN,
+      "f1": NaN,
+      "roc_auc": NaN,
+      "pr_auc": 0.8341
+    },
+    {
+      "model": "XGBoost",
+      "imbalance": "Class weights",
+      "data": "train",
+      "accuracy": 0.999925103533351,
+      "precision": 0.9569620253164557,
+      "recall": 1.0,
+      "f1": 0.9780077619663649,
+      "roc_auc": 0.9999999766506682,
+      "pr_auc": 0.9999860210976906
+    },
+    {
+      "model": "XGBoost",
+      "imbalance": "Class weights",
+      "data": "test",
+      "accuracy": 0.9995594403129736,
+      "precision": 0.926829268292683,
+      "recall": 0.8,
+      "f1": 0.8587570621468926,
+      "roc_auc": 0.9774803993797667,
+      "pr_auc": 0.8206873340227857
+    },
+    {
+      "model": "XGBoost",
+      "imbalance": "Class weights",
+      "data": "5-fold CV (train)",
+      "accuracy": NaN,
+      "precision": NaN,
+      "recall": NaN,
+      "f1": NaN,
+      "roc_auc": NaN,
+      "pr_auc": 0.855
+    }
+  ]
+}

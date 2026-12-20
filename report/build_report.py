@@ -189,6 +189,14 @@ X_train, X_test, y_train, y_test = pp.split(data, test_size=0.2)        # strati
 pipe = ImbPipeline([('prep', make_preprocessor('standard')),             # imputer + scaler fitted on train only
                     ('resample', SMOTE(random_state=42)),                # applied only during fit (training data)
                     ('clf', LogisticRegression(max_iter=2000))])""", CODE)]
+    sp = T("split_summary.csv").rename(columns={"Unnamed: 0": "part"})
+    sp.columns = ["Part", "Rows", "Share (%)", "Legitimate", "Fraud", "Fraud (%)"]
+    story += [P("<b>Train / test split.</b> After removing duplicates, the data was split <b>80 % training / 20 % test</b> with "
+                "stratification on Class (random_state = 42), so both parts keep the same fraud rate. The training part is also used for "
+                "5-fold stratified cross-validation (each fold: 80 % of the training data to fit, 20 % to validate). The test part is used "
+                "once, for the final results.")]
+    sp["Share (%)"] = sp["Share (%)"].round(2); sp["Fraud (%)"] = sp["Fraud (%)"].round(4)
+    story += table(sp, "Stratified 80/20 train/test split (after removing 1,081 duplicate rows).")
     story += [Paragraph("2.3 Modelling techniques", H2)]
     story += bullets([
         "<b>Statistical outliers</b> on V1–V28 and log1p(Amount) (Time excluded: elapsed time with a day/night cycle is not an outlier dimension). "
@@ -267,6 +275,22 @@ pipe = ImbPipeline([('prep', make_preprocessor('standard')),             # imput
                 f"With the decision threshold tuned on out-of-fold training predictions ({cls['tuned_threshold']:.3f}) the test result is precision "
                 f"{tuned['precision']:.3f}, recall {tuned['recall']:.3f}, F1 {tuned['f1']:.3f}. Every model exceeds 99 % accuracy, which says "
                 "little: the always-legitimate baseline already scores 99.83 %.")]
+    tvt = T("train_vs_test.csv")
+    rows = [["Model (imbalance)", "Data", "Accuracy", "Precision", "Recall", "F1", "ROC-AUC", "PR-AUC"]]
+    for r in tvt.itertuples():
+        fmt = lambda v: "n/a" if pd.isna(v) else f"{v:.4f}"
+        rows.append([f"{r.model} ({r.imbalance})", r.data, fmt(r.accuracy), fmt(r.precision), fmt(r.recall), fmt(r.f1), fmt(r.roc_auc), fmt(r.pr_auc)])
+    story += table(rows, "Overfitting check: every classifier scored on its own training data, in 5-fold cross-validation and on the test set "
+                         "(threshold 0.5; precision/recall/F1 refer to the fraud class).")
+    g = tvt.pivot_table(index="model", columns="data", values="pr_auc")
+    story += [P("<b>Train vs test.</b> Random Forest and XGBoost fit the training data almost perfectly (training PR-AUC "
+                f"{g.loc['Random Forest', 'train']:.3f} and {g.loc['XGBoost', 'train']:.3f}), so they partly memorise the 378 training frauds. "
+                "This does not inflate the reported results: all results in this report come from the test set, which the models never saw, "
+                "and the test PR-AUC is close to the cross-validated PR-AUC on unseen folds (XGBoost: test "
+                f"{g.loc['XGBoost', 'test']:.3f} vs CV {g.loc['XGBoost', '5-fold CV (train)']:.3f}; Random Forest: {g.loc['Random Forest', 'test']:.3f} "
+                f"vs {g.loc['Random Forest', '5-fold CV (train)']:.3f}). The Decision Tree (depth 8) shows the largest relative drop "
+                f"(train PR-AUC {g.loc['Decision Tree', 'train']:.3f} → test {g.loc['Decision Tree', 'test']:.3f}), and Logistic Regression has "
+                "the smallest gap but low precision. A test score far above the CV score would indicate leakage; that is not observed.")]
     cv = T("classification_cv_pr_auc.csv")
     story += table(cv.round(4), "5-fold stratified cross-validation (training set) — PR-AUC per model and imbalance option.")
     imb = T("classification_all_experiments.csv")[["model", "imbalance", "precision", "recall", "f1", "pr_auc"]].round(4)
