@@ -205,7 +205,8 @@ def build():
     S += table([["Step", "Result"],
                 ["Train / test split", f"80 % training ({int(tr['rows']):,} rows, {int(tr.fraud)} frauds) and 20 % test ({int(te['rows']):,} rows, {int(te.fraud)} frauds), stratified, so both have the same fraud rate"],
                 ["Scaling", "Three versions: unscaled, StandardScaler and MinMaxScaler, fitted on the training data only"],
-                ["Class imbalance", "Four options compared: no correction, class weights, SMOTE and undersampling, applied to the training data only"],
+                ["Class imbalance", f"Handled with <b>{b.imbalance.lower()}</b> in the best model, {cls['best_model']}: each fraud counts {tr.legitimate / tr.fraud:.0f} times as much as a legitimate transaction. "
+                                    "It was chosen by cross-validation against SMOTE, undersampling and no correction (training data only)"],
                 ["Encoding", "Not needed for the models, because all features are numeric"],
                 ["Basket table", "For Apriori: amount level, time of day and day of each transaction as one-hot columns"]], "Results of the preprocessing.", two)
 
