@@ -32,7 +32,7 @@ CAP = ParagraphStyle("CAP", parent=SS["Italic"], fontSize=8.5, textColor=colors.
 CELL = ParagraphStyle("CELL", parent=BODY, fontSize=7.8, leading=9.6, spaceAfter=0)
 CODE = ParagraphStyle("CODE", parent=SS["Code"], fontSize=6.3, leading=7.5, backColor=colors.HexColor("#f6f8fa"), borderPadding=4, spaceAfter=8)
 W = A4[0] - 3.4 * cm
-H1.keepWithNext = H2.keepWithNext = 1          # a heading never stays alone at the bottom of a page
+H1.keepWithNext = H2.keepWithNext = 0          # with_headings() keeps headings with their content
 FIG_N, TAB_N = [0], [0]
 
 
@@ -116,6 +116,20 @@ def fig(name, caption, max_h=15.5):
     return [KeepTogether([Image(str(p), width=width, height=height), Paragraph(f"Figure {FIG_N[0]}. {caption}", CAP)])]
 
 
+def with_headings(story):
+    """Join each heading with the table or paragraph after it, so it never stays alone at the bottom of a page."""
+    out, held = [], []
+    for f in story:
+        if isinstance(f, Paragraph) and f.style.name in ("H1", "H2"):
+            held.append(f)
+        elif held:
+            out.append(KeepTogether(held + (list(f._content) if isinstance(f, KeepTogether) else [f])))
+            held = []
+        else:
+            out.append(f)
+    return out + held
+
+
 def build():
     from pipeline_chart import draw
     from src import preprocessing as pp
@@ -162,8 +176,11 @@ def build():
 
     # ---------------------------------------------------------------- 2 EDA
     S += [PageBreak(), Paragraph("2. EDA: what we found", H1)]
+    raw_f = int(dup_fraud) + int(d["Class"].sum())
+    S += table([["Class", "Transactions", "Share"], ["0 (legitimate)", f"{rows_n - raw_f:,}", f"{(rows_n - raw_f) / rows_n * 100:.2f} %"],
+                ["1 (fraud)", f"{raw_f:,}", f"{raw_f / rows_n * 100:.2f} %"], ["Total", f"{rows_n:,}", "100 %"]], "Class imbalance.", [5 * cm, 4 * cm, 4 * cm])
     S += table([["Topic", "Finding"],
-                ["Classes", "Very imbalanced: about 1 fraud in every 600 transactions. Accuracy alone is misleading, because a model that never predicts fraud is already 99.83 % accurate"],
+                ["Classes", f"Very imbalanced: {(rows_n - raw_f) / raw_f:.0f} legitimate transactions for each fraud, so accuracy alone is misleading"],
                 ["Amount", f"Strongly skewed (skewness {d.Amount.skew():.1f}): most payments are small and a few are very large. The median is {amt.median()[0]:.2f} for legitimate and "
                            f"{amt.median()[1]:.2f} for fraud, but the mean is higher for fraud ({amt.mean()[1]:.2f} against {amt.mean()[0]:.2f})"],
                 ["Time", f"Activity drops once per day. The fraud rate rises in these quiet hours, up to {hour['mean'].max() * 100:.1f} % in hour {top_h}, against 0.17 % on average"],
@@ -204,7 +221,7 @@ def build():
                "The models. Settings were chosen with cross-validation on the training data.", [3.2 * cm, 8.6 * cm, 4.8 * cm])
 
     # ---------------------------------------------------------------- 6 results
-    S += [PageBreak(), Paragraph("6. Results", H1), Paragraph("Classification", H2)]
+    S += [Paragraph("6. Results", H1), Paragraph("Classification", H2)]
     c = cmp[["model", "imbalance", "accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc"]]
     c = c.assign(accuracy=c.accuracy.map("{:.4f}".format)).rename(columns={"imbalance": "Imbalance option"})
     S += table(c.round(3), "Results on the test set.", fmt=3)
@@ -231,7 +248,7 @@ def build():
     sc = T("scaling_comparison.csv").pivot(index="model", columns="scaling", values="pr_auc")
     S += table([["Model", "Unscaled", "StandardScaler", "MinMaxScaler"]] + [[m.replace(", 30k train sample", ""), *(f"{r[k]:.3f}" for k in ("none", "standard", "minmax"))] for m, r in sc.iterrows()],
                "Effect of scaling (PR-AUC on the test set). KNN was added because it depends on distances.")
-    S += [P("Scaling is essential for KNN and hardly changes the tree models."), PageBreak(), Paragraph("Outlier detection", H2)]
+    S += [P("Scaling is essential for KNN and hardly changes the tree models."), Paragraph("Outlier detection", H2)]
     o = ot[["method", "flagged", "precision_vs_fraud", "recall_vs_fraud", "f1_vs_fraud", "roc_auc_score", "pr_auc_score"]]
     S += table(o.round(3), "Outlier detection on the test set.", fmt=3)
     bo = ot.loc[ot.f1_vs_fraud.idxmax()]
@@ -250,7 +267,7 @@ def build():
           P(f"{cls['best_model']} is the right choice for this data: it catches {b.recall * 100:.0f} % of the frauds, and {b.precision * 100:.0f} % of its alerts are real frauds. The test set has only "
             f"{int(te.fraud)} frauds and was checked for more than one model version, so real performance may be a little lower.")]
     draw()
-    Doc(OUT).build(S)
+    Doc(OUT).build(with_headings(S))
     print("wrote", OUT, f"({FIG_N[0]} figures, {TAB_N[0]} tables)")
 
 
