@@ -30,7 +30,7 @@ src/  data_loader · preprocessing · visualization · outlier_detection · clas
 app/app.py                     Streamlit GUI (8 pages)
 data/sample/                   demo CSV files to drag and drop into the app
 outputs/figures  tables  models  results       generated outputs
-report/Credit_Card_Fraud_Detection_Report.pdf  final report (report/build_report.py rebuilds it)
+report/Credit_Card_Fraud_Detection_Report.pdf  final report, 10 pages (report/build_report.py rebuilds it; pipeline_chart.py draws the pipeline)
 report/Streamlit_App_Guide.pdf one-page guide to the app
 tests/test_project.py          23 automated tests (data, leakage, methods, GUI)
 requirements.txt
