@@ -1,15 +1,15 @@
-"""Credit Card Fraud Detection — Streamlit GUI.
+"""Credit Card Fraud Detection — Streamlit app (simple version).
 
 Run from the project root:  streamlit run app/app.py
-Every page runs the same functions as the notebook (src/). Results are model outputs: wording is
-'Predicted Fraud' / 'Suspicious Transaction', never a certain fraud verdict.
+Pages: Start · Check Transactions · Train a Model · Unusual Transactions · Groups · Patterns · Results · About.
+Wording is 'Predicted Fraud' / 'Suspicious' — the app never claims a transaction is certainly fraudulent.
 """
 from __future__ import annotations
 
-import io
 import sys
 from pathlib import Path
 
+import joblib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -26,365 +26,387 @@ from src import outlier_detection as od  # noqa: E402
 from src import preprocessing as pp  # noqa: E402
 from src import utils as U  # noqa: E402
 from src import visualization as viz  # noqa: E402
-from src.data_loader import SOURCE_KAGGLE, SOURCE_MIRROR, SchemaError, load_dataset, load_uploaded  # noqa: E402
+from src.data_loader import SOURCE_KAGGLE, SchemaError, load_dataset, load_uploaded  # noqa: E402
 
 st.set_page_config(page_title="Credit Card Fraud Detection", page_icon="💳", layout="wide")
 U.setup_style()
-PAGES = ["Dashboard", "Dataset Explorer", "Data Preprocessing", "Classification", "Outlier Detection", "Anomaly Detection",
-         "Clustering", "Association Rules", "Model Comparison", "About Project"]
+DEMO_CSV = ROOT / "data" / "sample" / "demo_transactions.csv"
+PAGES = ["🏠 Start", "🔎 Check Transactions", "🧠 Train a Model", "⚠️ Unusual Transactions", "🧩 Groups (Clustering)",
+         "🔗 Patterns (Apriori)", "📊 Results", "ℹ️ About"]
+
+st.markdown("""<style>
+.block-container {padding-top: 1.5rem; max-width: 1250px;}
+div[data-testid="stMetricValue"] {font-size: 1.6rem;}
+.hint {color:#555; font-size:0.92rem; margin-bottom:0.6rem;}
+</style>""", unsafe_allow_html=True)
 
 
-# ------------------------------------------------------------------------------------------------ data helpers
-@st.cache_data(show_spinner="Loading the default dataset…")
-def default_data() -> pd.DataFrame:
+# ------------------------------------------------------------------------------------------------ helpers
+@st.cache_data(show_spinner="Loading the full dataset (first time on a server it is downloaded, ~1 min)…")
+def full_dataset() -> pd.DataFrame:
     return load_dataset()
 
 
-@st.cache_data(show_spinner=False)
-def clean_and_split(df: pd.DataFrame, test_size: float, seed: int):
-    dedup, info = pp.remove_duplicates(df)
-    data = pp.arrange(dedup)
-    if data[U.TARGET].nunique() < 2 or data[U.TARGET].sum() < 5:
-        raise ValueError("The data needs both classes and at least 5 fraud rows for a stratified split.")
-    return data, info, pp.split(data, test_size=test_size, seed=seed)
+@st.cache_resource
+def saved_model():
+    p = U.MODEL_DIR / "best_classifier.joblib"
+    return joblib.load(p) if p.exists() else None
 
 
-def get_data() -> pd.DataFrame | None:
-    return st.session_state.get("df")
+def saved_threshold() -> tuple[str, float]:
+    r = U.load_json("classification_results.json") or {}
+    return r.get("best_model", "XGBoost"), float(r.get("tuned_threshold", 0.5))
 
 
-def need_data() -> pd.DataFrame | None:
-    df = get_data()
+def hint(text: str):
+    st.markdown(f"<div class='hint'>{text}</div>", unsafe_allow_html=True)
+
+
+def data() -> pd.DataFrame | None:
+    df = st.session_state.get("df")
     if df is None:
-        st.info("Load data first: open **Dataset Explorer** and click *Load default dataset* or upload a CSV.")
+        st.warning("No data loaded yet. Go to **🏠 Start** and load or drag in a CSV file.")
     return df
 
 
-def fig_out(fig):
+def has_labels(df) -> bool:
+    return U.TARGET in df.columns and df[U.TARGET].nunique() == 2
+
+
+def show_fig(fig):
     st.pyplot(fig, use_container_width=True)
     plt.close(fig)
 
 
-def csv_button(df: pd.DataFrame, label: str, name: str, index=False):
-    st.download_button(label, df.to_csv(index=index).encode(), file_name=name, mime="text/csv")
+def download(df: pd.DataFrame, label: str, name: str):
+    st.download_button(f"⬇️ {label}", df.to_csv(index=False).encode(), file_name=name, mime="text/csv")
 
 
-def metric_cards(m: dict, keys=("accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc")):
-    labels = {"accuracy": "Accuracy", "precision": "Fraud precision", "recall": "Fraud recall", "f1": "Fraud F1",
-              "roc_auc": "ROC-AUC", "pr_auc": "PR-AUC"}
-    cols = st.columns(len(keys))
-    for c, k in zip(cols, keys):
-        c.metric(labels.get(k, k), "—" if k not in m or m[k] is None else f"{m[k]:.4f}")
+def metric_row(m: dict):
+    c = st.columns(5)
+    c[0].metric("Accuracy", f"{m['accuracy']:.4f}")
+    c[1].metric("Precision (fraud)", f"{m['precision']:.3f}", help="Of the transactions flagged as fraud, the share that really were fraud.")
+    c[2].metric("Recall (fraud)", f"{m['recall']:.3f}", help="Of the real frauds, the share the model caught.")
+    c[3].metric("F1 (fraud)", f"{m['f1']:.3f}", help="Balance of precision and recall.")
+    c[4].metric("PR-AUC", f"{m.get('pr_auc', float('nan')):.3f}", help="Area under the precision-recall curve; best single score for rare fraud.")
 
 
-def confusion_fig(m: dict, title: str):
-    fig, ax = plt.subplots(figsize=(5.5, 4.2))
+def confusion(m: dict, title: str):
+    fig, ax = plt.subplots(figsize=(5, 3.8))
     ev.plot_confusion(ax, np.array([[m["tn"], m["fp"]], [m["fn"], m["tp"]]]), title)
     return fig
 
 
+def set_data(df: pd.DataFrame, name: str):
+    st.session_state["df"], st.session_state["df_name"] = df, name
+    for k in [k for k in st.session_state if k.startswith("res_")]:
+        del st.session_state[k]
+
+
 # ------------------------------------------------------------------------------------------------ sidebar
 st.sidebar.title("💳 Fraud Detection")
-page = st.sidebar.radio("Navigate", PAGES)
-df_state = get_data()
-st.sidebar.markdown("---")
-if df_state is None:
-    st.sidebar.caption("No data loaded.")
+page = st.sidebar.radio("Pages", PAGES, label_visibility="collapsed")
+st.sidebar.divider()
+df_s = st.session_state.get("df")
+if df_s is None:
+    st.sidebar.info("No data loaded")
 else:
-    st.sidebar.caption(f"Loaded: {st.session_state.get('df_name', 'data')} — {len(df_state):,} rows, "
-                       f"{int(df_state[U.TARGET].sum()):,} frauds")
-st.sidebar.caption("Outputs are model predictions for study purposes, not verified fraud decisions.")
+    st.sidebar.success(f"**{st.session_state['df_name']}**\n\n{len(df_s):,} transactions"
+                       + (f" · {int(df_s[U.TARGET].sum()):,} labelled fraud" if U.TARGET in df_s else ""))
+st.sidebar.caption("Results are model predictions for study purposes, not confirmed fraud.")
 
 
 # ------------------------------------------------------------------------------------------------ pages
-if page == "Dashboard":
-    st.title("Credit Card Fraud Detection Using Data Mining")
-    st.write("Classification, statistical outlier detection, Isolation Forest anomaly detection, clustering and Apriori "
-             "on 284,807 real card transactions (ULB / Kaggle).")
-    res, prep = U.load_json("classification_results.json"), U.load_json("preprocessing.json")
-    if res and prep:
-        best = next(r for r in res["comparison"] if r["model"] == res["best_model"])
-        c = st.columns(5)
-        c[0].metric("Transactions (after dedup)", f"{prep['train_rows'] + prep['test_rows']:,}")
-        c[1].metric("Fraud share", f"{(prep['train_frauds'] + prep['test_frauds']) / (prep['train_rows'] + prep['test_rows']) * 100:.3f}%")
-        c[2].metric(f"Best model: {res['best_model']}", f"PR-AUC {best['pr_auc']:.3f}")
-        c[3].metric("Fraud recall (test, t=0.5)", f"{best['recall']:.3f}")
-        c[4].metric("Accuracy (test)", f"{best['accuracy']:.4f}")
-        st.caption("Accuracy is high for every model because 99.8% of transactions are legitimate; judge models on fraud recall, precision, F1 and PR-AUC.")
-        a, b = st.columns(2)
-        for col, f in ((a, "01_class_distribution_bar_pie.png"), (b, "17_classifier_roc_pr.png")):
-            if (U.FIG_DIR / f).exists():
-                col.image(str(U.FIG_DIR / f), use_container_width=True)
-    else:
-        st.info("Run the notebook once to generate the saved experiment results shown here. All analysis pages work without it.")
-
-elif page == "Dataset Explorer":
-    st.title("Dataset Explorer")
-    a, b = st.columns([1, 2])
-    if a.button("Load default dataset", type="primary"):
-        try:
-            st.session_state["df"], st.session_state["df_name"] = default_data(), "creditcard.csv (default)"
-        except FileNotFoundError as e:
-            st.error(str(e))
-    up = b.file_uploader("…or upload a CSV with the same columns (Time, V1..V28, Amount, Class)", type=["csv"])
-    if up is not None:
-        try:
-            st.session_state["df"], st.session_state["df_name"] = load_uploaded(up), up.name
-            st.success(f"Loaded {up.name}")
-        except (SchemaError, ValueError) as e:
-            st.error(f"Invalid file: {e}")
-    df = get_data()
-    if df is not None:
-        counts = df[U.TARGET].value_counts().reindex([0, 1], fill_value=0)
-        c = st.columns(4)
-        c[0].metric("Rows", f"{len(df):,}"); c[1].metric("Columns", df.shape[1])
-        c[2].metric("Legitimate", f"{counts[0]:,} ({counts[0] / len(df) * 100:.3f}%)")
-        c[3].metric("Fraud", f"{counts[1]:,} ({counts[1] / len(df) * 100:.3f}%)")
-        t1, t2, t3 = st.tabs(["First / last rows", "Summary statistics", "Distributions"])
-        with t1:
-            st.dataframe(df.head(), use_container_width=True); st.dataframe(df.tail(), use_container_width=True)
-        with t2:
-            st.dataframe(df.describe().T.round(4), use_container_width=True)
-            st.write(pd.DataFrame({"dtype": df.dtypes.astype(str)}).T)
-        with t3:
-            fig_out(viz.class_bar_pie(df))
-            feat = st.selectbox("Feature histogram", pp.FEATURES, index=pp.FEATURES.index("Amount"))
-            fig, ax = plt.subplots(figsize=(9, 3.6))
-            for k in (0, 1):
-                v = df.loc[df[U.TARGET] == k, feat]
-                ax.hist(np.log1p(v) if feat == "Amount" else v, bins=60, density=True, alpha=0.55, color=U.CLASS_COLORS[k], label=U.CLASS_NAMES[k])
-            ax.set(xlabel=f"log1p({feat})" if feat == "Amount" else feat, ylabel="density", title=f"{feat} by class"); ax.legend()
-            fig_out(fig)
-
-elif page == "Data Preprocessing":
-    st.title("Data Preprocessing")
-    df = need_data()
-    if df is not None:
-        miss = pp.missing_report(df)
-        c = st.columns(4)
-        c[0].metric("Missing values", int(miss.missing.sum()))
-        c[1].metric("Duplicate rows", int(df.duplicated().sum()))
-        c[2].metric("Constant columns", len(pp.constant_columns(df)))
-        c[3].metric("Text columns", len(pp.text_columns(df)))
-        st.write("**Impossible-value checks:**", pp.impossible_values(df))
-        with st.expander("Missing values per column (isnull().sum() and %)"):
-            st.dataframe(miss.T, use_container_width=True)
-        st.subheader("Train/test split and scaling (fitted on the training split only)")
-        a, b, c2 = st.columns(3)
-        ts = a.slider("Test size", 0.1, 0.4, 0.2, 0.05)
-        seed = int(b.number_input("Random seed", 0, 10_000, U.SEED))
-        scaling = c2.selectbox("Scaling", ["standard", "minmax", "none"])
-        if st.button("Run preprocessing", type="primary"):
+if page == "🏠 Start":
+    st.title("Credit Card Fraud Detection")
+    st.write("Find suspicious credit-card transactions with data-mining methods. **Step 1:** load data. "
+             "**Step 2:** pick a page on the left.")
+    a, b = st.columns(2)
+    with a:
+        st.subheader("Option A — ready data")
+        if st.button("📂 Load demo file (1,095 transactions)", use_container_width=True, disabled=not DEMO_CSV.exists()):
+            set_data(pd.read_csv(DEMO_CSV), "demo_transactions.csv")
+            st.rerun()          # refresh the sidebar status
+        hint("Small file from the test part of the data (never used for training): 1,000 legitimate + 95 fraud transactions. Fast.")
+        if st.button("🗄️ Load full dataset (284,807 transactions)", use_container_width=True):
             try:
-                data, info, (Xtr, Xte, ytr, yte) = clean_and_split(df, ts, seed)
-            except ValueError as e:
-                st.error(str(e)); st.stop()
-            st.write(f"Duplicates removed: **{info['duplicates']:,}** ({info['rows_before']:,} → {info['rows_after']:,} rows). "
-                     f"Train: {len(ytr):,} rows ({ytr.mean() * 100:.3f}% fraud) · Test: {len(yte):,} rows ({yte.mean() * 100:.3f}% fraud)")
-            pre = pp.make_preprocessor(scaling).fit(Xtr)
-            proc = pd.DataFrame(pre.transform(Xtr), columns=pre.get_feature_names_out(), index=Xtr.index).assign(Class=ytr.values)
-            st.dataframe(proc.describe().T[["mean", "std", "min", "max"]].round(4), use_container_width=True)
-            fig_out(viz.boxplots(data, pp.PCA_FEATURES[:14] + ["Amount"], "Box plots (log Amount); valid extremes are kept", log_amount=True))
-            csv_button(proc.head(50_000).reset_index(), "Download processed training data (CSV, first 50,000 rows)", f"processed_train_{scaling}.csv")
-
-elif page == "Classification":
-    st.title("Classification")
-    df = need_data()
+                set_data(full_dataset(), "creditcard.csv (full)")
+            except FileNotFoundError as e:
+                st.error(str(e))
+            else:
+                st.rerun()
+        hint("The complete Kaggle dataset. Needed for training models on all data.")
+    with b:
+        st.subheader("Option B — your file")
+        up = st.file_uploader("Drag and drop a CSV here", type=["csv"],
+                              help="Columns: Time, V1…V28, Amount and (optional) Class. Max 200 MB.")
+        hint("The file needs the same columns as the dataset. <b>Class</b> (0 = legitimate, 1 = fraud) is optional: "
+             "with it the app also shows how accurate the results are.")
+        if up is not None and st.session_state.get("upload_name") != up.name:
+            try:
+                set_data(load_uploaded(up), up.name)
+                st.session_state["upload_name"] = up.name
+            except (SchemaError, ValueError) as e:
+                st.error(f"This file cannot be used: {e}")
+            else:
+                st.rerun()
+    df = st.session_state.get("df")
     if df is not None:
-        a, b, c2, d = st.columns(4)
+        st.divider()
+        st.subheader(f"Loaded: {st.session_state['df_name']}")
+        c = st.columns(4)
+        c[0].metric("Transactions", f"{len(df):,}")
+        c[1].metric("Columns", df.shape[1])
+        if U.TARGET in df:
+            c[2].metric("Fraud (labelled)", f"{int(df[U.TARGET].sum()):,}")
+            c[3].metric("Fraud share", f"{df[U.TARGET].mean() * 100:.3f}%")
+        with st.expander("👀 Preview the data"):
+            st.dataframe(df.head(20), use_container_width=True)
+        with st.expander("🧹 Data quality and preprocessing"):
+            miss = int(df.isnull().sum().sum())
+            dups = int(df.duplicated().sum())
+            q = st.columns(3)
+            q[0].metric("Missing values", miss)
+            q[1].metric("Duplicate rows", dups)
+            q[2].metric("Text columns", len(pp.text_columns(df)))
+            st.write("Impossible values:", pp.impossible_values(df) if U.TARGET in df else "— (needs the Class column)")
+            hint("Duplicates are removed and missing values filled with the median before modelling. Valid extreme values are kept.")
+            clean = df.drop_duplicates()
+            download(clean, "Download cleaned data (duplicates removed)", "cleaned_transactions.csv")
+
+elif page == "🔎 Check Transactions":
+    st.title("Check Transactions")
+    hint("Uses the trained model (XGBoost, trained once on 80% of the full data) to give every transaction a fraud probability. "
+         "Nothing is retrained here.")
+    df = data()
+    model = saved_model()
+    name, t_default = saved_threshold()
+    if model is None:
+        st.error("Trained model not found (outputs/models/best_classifier.joblib). Run the notebook first.")
+    elif df is not None:
+        thr = st.slider("Alert threshold", 0.05, 0.95, round(t_default, 2), 0.01,
+                        help="A transaction is marked 'Predicted Fraud' when its fraud probability is at or above this value. "
+                             "Lower = catch more fraud but more false alarms.")
+        if st.button("▶️ Check transactions", type="primary"):
+            X = df[pp.FEATURES]
+            proba = model.predict_proba(X)[:, 1]
+            out = df[["Time", "Amount"]].copy()
+            out["fraud_probability"] = proba.round(4)
+            out["result"] = np.where(proba >= thr, "🚩 Predicted Fraud", "✅ Looks legitimate")
+            if U.TARGET in df:
+                out["actual (Class)"] = df[U.TARGET].map({0: "legitimate", 1: "fraud"})
+            st.session_state["res_check"] = (out, proba, thr)
+        if "res_check" in st.session_state:
+            out, proba, thr = st.session_state["res_check"]
+            flagged = int((proba >= thr).sum())
+            c = st.columns(3)
+            c[0].metric("Transactions checked", f"{len(out):,}")
+            c[1].metric("🚩 Predicted Fraud", f"{flagged:,}")
+            c[2].metric("Share flagged", f"{flagged / len(out) * 100:.2f}%")
+            if has_labels(df):
+                m = ev.binary_metrics(df[U.TARGET], (proba >= thr).astype(int), proba)
+                st.subheader("How good were the predictions?")
+                hint("Compared with the real labels in your file (Class column).")
+                metric_row(m)
+                a, b = st.columns(2)
+                with a:
+                    show_fig(confusion(m, f"Results at threshold {thr:.2f}"))
+                with b:
+                    fig, ax = plt.subplots(figsize=(6, 3.8))
+                    y = df[U.TARGET].to_numpy()
+                    ax.hist(proba[y == 0], bins=40, color=U.BLUE, alpha=0.6, label="actually legitimate", log=True)
+                    ax.hist(proba[y == 1], bins=40, color=U.ORANGE, alpha=0.8, label="actually fraud", log=True)
+                    ax.axvline(thr, color="black", ls="--", label="threshold")
+                    ax.set(xlabel="fraud probability", ylabel="transactions (log)", title="Fraud probability by actual class")
+                    ax.legend(fontsize=8)
+                    show_fig(fig)
+            st.subheader("Results (highest probability first)")
+            st.dataframe(out.sort_values("fraud_probability", ascending=False), use_container_width=True, height=350)
+            download(out, "Download results", "checked_transactions.csv")
+
+elif page == "🧠 Train a Model":
+    st.title("Train a Model")
+    hint("Trains a model on part of the loaded data and tests it on the rest (stratified split; the test part keeps the real fraud rate).")
+    df = data()
+    if df is not None and not has_labels(df):
+        st.error("Training needs the Class column with both legitimate and fraud transactions.")
+    elif df is not None:
+        a, b, c = st.columns(3)
         model = a.selectbox("Algorithm", clf.MODEL_NAMES, index=len(clf.MODEL_NAMES) - 1)
-        imb = b.selectbox("Imbalance handling", clf.IMBALANCE, index=1)
-        ts = c2.slider("Test size", 0.1, 0.4, 0.2, 0.05)
-        seed = int(d.number_input("Random seed", 0, 10_000, U.SEED))
-        a, b, c2 = st.columns(3)
-        thr = a.slider("Classification threshold", 0.05, 0.95, 0.5, 0.05)
-        n_est = b.slider("n_estimators (RF / XGBoost)", 50, 500, 200, 50)
-        depth = c2.slider("max_depth (DT / XGBoost)", 2, 20, 6)
-        st.caption("SMOTE / undersampling are applied only inside the training pipeline; the test set keeps the real class ratio.")
-        if st.button("Run classification", type="primary"):
+        imb = b.selectbox("Handle rare fraud by", clf.IMBALANCE, index=1,
+                          help="None · Class weights (fraud counts more) · SMOTE (synthetic frauds, training data only) · Random undersampling.")
+        ts = c.slider("Test size", 0.1, 0.4, 0.2, 0.05, help="Share of the data kept aside for testing.")
+        thr = st.slider("Alert threshold", 0.05, 0.95, 0.5, 0.05)
+        with st.expander("Advanced"):
+            seed = int(st.number_input("Random seed", 0, 10_000, U.SEED))
+        if st.button("▶️ Train and test", type="primary"):
             try:
-                data, info, (Xtr, Xte, ytr, yte) = clean_and_split(df, ts, seed)
+                d = pp.arrange(pp.remove_duplicates(df)[0])
+                Xtr, Xte, ytr, yte = pp.split(d, test_size=ts, seed=seed)
             except ValueError as e:
-                st.error(str(e)); st.stop()
-            params = {"n_estimators": n_est, "max_depth": depth} if model != "Logistic Regression" else {}
-            if model == "Random Forest":
-                params = {"n_estimators": n_est}
-            with st.spinner(f"Training {model} ({imb}) on {len(ytr):,} transactions…"):
-                pipe, proba, m = clf.fit_evaluate(model, imb, Xtr, ytr, Xte, yte, threshold=thr, seed=seed, **params)
-            metric_cards(m)
-            st.caption(f"Training time {m['fit_seconds']:.1f}s · test set {len(yte):,} transactions with {int(yte.sum())} frauds · "
-                       "accuracy alone is misleading (predicting all legitimate ≈ 99.8%).")
-            x, y2 = st.columns(2)
-            with x:
-                fig_out(confusion_fig(m, f"{model} — threshold {thr:.2f}"))
-            with y2:
-                fig_out(ev.plot_roc_pr({model: (yte, proba)}, viz.MODEL_COLORS))
-            st.subheader("Precision / recall at different thresholds")
-            st.dataframe(ev.threshold_table(yte, proba).round(4), use_container_width=True, hide_index=True)
-            preds = clf.predictions_table(Xte, yte, proba, thr)
-            st.subheader("Predictions (highest fraud probability first)")
-            st.dataframe(preds.sort_values("fraud_probability", ascending=False).head(500), use_container_width=True)
-            c1, c2b = st.columns(2)
-            with c1:
-                csv_button(preds.reset_index(), "Download prediction results (CSV)", "prediction_results.csv")
-            with c2b:
-                csv_button(pd.DataFrame([m]), "Download evaluation results (CSV)", "evaluation_results.csv")
-
-elif page in ("Outlier Detection", "Anomaly Detection"):
-    st.title(page)
-    st.caption("Unsupervised: detectors are fitted on training features WITHOUT the Class label. Labels are compared only afterwards. "
-               "A flagged transaction is *suspicious / unusual*, not necessarily fraudulent.")
-    df = need_data()
-    if df is not None:
-        if page == "Outlier Detection":
+                st.error(f"Cannot split this data: {e}")
+                st.stop()
+            with st.spinner(f"Training {model} on {len(ytr):,} transactions…"):
+                pipe, proba, m = clf.fit_evaluate(model, imb, Xtr, ytr, Xte, yte, threshold=thr, seed=seed)
+                ptr = pipe.predict_proba(Xtr)[:, 1]
+                mtr = ev.binary_metrics(ytr, (ptr >= thr).astype(int), ptr)
+            st.session_state["res_train"] = (model, imb, thr, m, mtr, yte, proba, clf.predictions_table(Xte, yte, proba, thr))
+        if "res_train" in st.session_state:
+            model, imb, thr, m, mtr, yte, proba, preds = st.session_state["res_train"]
+            st.subheader(f"Test results — {model} ({imb})")
+            metric_row(m)
+            st.caption(f"Training data scores: precision {mtr['precision']:.3f} · recall {mtr['recall']:.3f} · PR-AUC {mtr['pr_auc']:.3f} "
+                       "(shown for comparison with the test scores).")
             a, b = st.columns(2)
-            method = a.selectbox("Method", ["Standard Deviation", "IQR", "Z-Score"])
-            defaults = {"Standard Deviation": (8.41, "Standard-deviation threshold k (score > k)"),
-                        "IQR": (15.79, "IQR multiplier k (beyond Q1/Q3 by k·IQR)"),
-                        "Z-Score": (22.42, "Robust z-score threshold")}
-            thr = b.number_input(defaults[method][1], 0.5, 100.0, defaults[method][0], 0.5,
-                                 help="Defaults flag ~1% of training transactions (chosen without labels).")
-            det = od.make_detector(method)
-            od.set_threshold(det, thr)
-        else:
-            a, b, c2 = st.columns(3)
-            method = a.selectbox("Method", ["Isolation Forest", "Local Outlier Factor"])
-            cont = b.number_input("Contamination (expected anomaly share)", 0.0005, 0.1, 0.002, 0.0005, format="%.4f")
-            n_est = c2.slider("Number of estimators (Isolation Forest)", 50, 500, 200, 50)
-            det = (od.IsolationForestDetector(contamination=cont, n_estimators=n_est) if method == "Isolation Forest"
-                   else od.LOFDetector(contamination=cont, sample=20000))
-            thr = 0.0
-        if st.button("Run detection", type="primary"):
-            data, info, (Xtr, Xte, ytr, yte) = clean_and_split(df, 0.2, U.SEED)
-            with st.spinner(f"Fitting {method} on {len(Xtr):,} training transactions (no labels)…"):
-                det.fit(Xtr)
-                s, f = det.score(Xte), det.predict(Xte)
-            m = ev.binary_metrics(yte, f, s)
-            c = st.columns(6)
-            c[0].metric("Flagged (test)", f"{int(f.sum()):,}"); c[1].metric("Flagged %", f"{f.mean() * 100:.3f}%")
-            c[2].metric("Precision vs fraud", f"{m['precision']:.3f}"); c[3].metric("Recall vs fraud", f"{m['recall']:.3f}")
-            c[4].metric("F1 vs fraud", f"{m['f1']:.3f}"); c[5].metric("ROC-AUC of score", f"{m['roc_auc']:.3f}")
-            x, y2 = st.columns(2)
-            with x:
-                fig_out(viz.score_histogram(s, yte, thr, f"{method}: score distribution with threshold", "score"))
-            with y2:
-                legit = (f == 0)
-                fig, ax = plt.subplots(figsize=(7, 5))
-                idx = np.random.default_rng(0).choice(np.where(legit)[0], size=min(8000, legit.sum()), replace=False)
-                ax.scatter(Xte["V14"].iloc[idx], Xte["V17"].iloc[idx], s=3, alpha=0.3, color=U.GREY, label="Normal (sample)")
-                ax.scatter(Xte["V14"][f == 1], Xte["V17"][f == 1], s=10, alpha=0.8, color=U.ORANGE, label="Suspicious (flagged)")
-                ax.set(xlabel="V14", ylabel="V17", title="Test transactions coloured by detection result"); ax.legend()
-                fig_out(fig)
-            fig_out(confusion_fig(m, f"{method} flags vs actual fraud (post-hoc)"))
-            top = det.per_feature(Xte).idxmax(axis=1).to_numpy() if hasattr(det, "per_feature") else None
-            tab = od.flagged_table(Xte, yte, s, f, top)
-            st.dataframe(tab.head(500), use_container_width=True)
-            csv_button(tab.reset_index(), "Download anomaly results (CSV)", f"{method.replace(' ', '_').lower()}_results.csv")
+            with a:
+                show_fig(confusion(m, f"{model}, threshold {thr:.2f}"))
+            with b:
+                show_fig(ev.plot_roc_pr({model: (yte, proba)}, viz.MODEL_COLORS))
+            st.subheader("Test predictions (highest fraud probability first)")
+            st.dataframe(preds.sort_values("fraud_probability", ascending=False).head(500), use_container_width=True, height=300)
+            download(preds.reset_index(), "Download predictions", "predictions.csv")
+            download(pd.DataFrame([{**m, "model": model, "imbalance": imb}]), "Download evaluation", "evaluation.csv")
 
-elif page == "Clustering":
-    st.title("Clustering")
-    st.caption("Unsupervised: Class is excluded from the inputs; fraud rates per cluster are shown only afterwards.")
-    df = need_data()
+elif page == "⚠️ Unusual Transactions":
+    st.title("Unusual Transactions")
+    hint("Finds transactions that look statistically unusual — <b>without</b> using the fraud labels. "
+         "Unusual does not always mean fraud; if your file has a Class column, the app shows how many flagged ones were fraud.")
+    df = data()
     if df is not None:
-        a, b, c2, d = st.columns(4)
-        method = a.selectbox("Algorithm", ["K-Means", "Hierarchical"])
-        k = b.slider("Number of clusters (k)", 2, 10, 3)
-        link = c2.selectbox("Linkage (hierarchical)", ["ward", "complete", "average", "single"], disabled=method == "K-Means")
-        n = d.number_input("Sample size", 1000, 100_000 if method == "K-Means" else 15_000, 20_000 if method == "K-Means" else 5000, 1000)
-        elbow = st.checkbox("Also compute the elbow curve (K-Means, k = 2..10)", value=method == "K-Means")
-        if st.button("Run clustering", type="primary"):
-            data = pp.arrange(pp.remove_duplicates(df)[0])
-            samp = data.sample(min(int(n), len(data)), random_state=U.SEED)
+        a, b = st.columns(2)
+        method = a.selectbox("Method", ["Standard Deviation", "IQR", "Z-Score", "Isolation Forest"],
+                             help="SD: distance from the mean · IQR: distance outside the middle 50% · "
+                                  "Z-Score: robust distance from the median · Isolation Forest: machine-learning anomaly detector.")
+        pct = b.slider("Flag the most unusual … % of transactions", 0.1, 5.0, 1.0, 0.1)
+        if st.button("▶️ Find unusual transactions", type="primary"):
+            d = pp.arrange(pp.remove_duplicates(df if U.TARGET in df else df.assign(Class=0))[0])
+            det = (od.IsolationForestDetector(contamination=pct / 100) if method == "Isolation Forest" else od.make_detector(method))
+            with st.spinner("Scoring transactions…"):
+                det.fit(d[pp.FEATURES])
+                s = det.score(d[pp.FEATURES])
+                thr = float(np.quantile(s, 1 - pct / 100))
+                f = (s > thr).astype(int)
+            st.session_state["res_out"] = (method, d, s, f, thr)
+        if "res_out" in st.session_state:
+            method, d, s, f, thr = st.session_state["res_out"]
+            c = st.columns(3)
+            c[0].metric("Flagged as suspicious", f"{int(f.sum()):,}")
+            c[1].metric("Share flagged", f"{f.mean() * 100:.2f}%")
+            c[2].metric("Score threshold", f"{thr:.2f}")
+            labelled = has_labels(df)
+            if labelled:
+                m = ev.binary_metrics(d[U.TARGET], f, s)
+                c = st.columns(4)
+                c[0].metric("Flagged that were fraud", f"{m['tp']:,}")
+                c[1].metric("Precision", f"{m['precision']:.3f}")
+                c[2].metric("Recall", f"{m['recall']:.3f}")
+                c[3].metric("ROC-AUC of score", f"{m['roc_auc']:.3f}")
+            a, b = st.columns(2)
+            with a:
+                show_fig(viz.score_histogram(s, d[U.TARGET] if labelled else np.zeros(len(s)), thr,
+                                             f"{method}: unusualness score", "score"))
+            with b:
+                fig, ax = plt.subplots(figsize=(6.5, 4.5))
+                idx = np.where(f == 0)[0]
+                idx = np.random.default_rng(0).choice(idx, size=min(6000, len(idx)), replace=False)
+                ax.scatter(d["V14"].iloc[idx], d["V17"].iloc[idx], s=4, alpha=0.3, color=U.GREY, label="normal")
+                ax.scatter(d["V14"][f == 1], d["V17"][f == 1], s=12, color=U.ORANGE, label="suspicious")
+                ax.set(xlabel="V14", ylabel="V17", title="Suspicious vs normal transactions"); ax.legend()
+                show_fig(fig)
+            tab = d[["Time", "Amount"]].assign(score=np.round(s, 3), result=np.where(f == 1, "⚠️ Suspicious", "normal"))
+            if labelled:
+                tab["actual (Class)"] = d[U.TARGET].map({0: "legitimate", 1: "fraud"})
+            st.dataframe(tab.sort_values("score", ascending=False), use_container_width=True, height=320)
+            download(tab, "Download results", "unusual_transactions.csv")
+
+elif page == "🧩 Groups (Clustering)":
+    st.title("Groups of Similar Transactions")
+    hint("Splits transactions into groups with similar values (labels are not used). Then shows the fraud share of each group.")
+    df = data()
+    if df is not None:
+        a, b, c = st.columns(3)
+        method = a.selectbox("Method", ["K-Means", "Hierarchical"])
+        k = b.slider("Number of groups (k)", 2, 8, 4)
+        n = c.select_slider("Transactions to use", [1000, 2000, 5000, 10000, 20000], value=5000,
+                            help="A random sample keeps it fast (hierarchical clustering is slow on big data).")
+        if st.button("▶️ Make groups", type="primary"):
+            d = pp.arrange(pp.remove_duplicates(df if U.TARGET in df else df.assign(Class=0))[0])
+            samp = d.sample(min(n, len(d)), random_state=U.SEED)
             F = cl.cluster_frame(samp)
             Z, _ = cl.scale(F, "standard")
-            with st.spinner("Clustering…"):
-                model = cl.run_kmeans(Z, k) if method == "K-Means" else cl.run_hierarchical(Z, k, link)
-            labels = model.labels_
+            labels = (cl.run_kmeans(Z, k) if method == "K-Means" else cl.run_hierarchical(Z, k, "ward")).labels_
+            st.session_state["res_clu"] = (method, k, samp, F, Z, labels)
+        if "res_clu" in st.session_state:
+            method, k, samp, F, Z, labels = st.session_state["res_clu"]
             s = cl.cluster_scores(Z, labels)
             c = st.columns(3)
-            c[0].metric("SSE (within-cluster)", f"{s['sse']:,.0f}"); c[1].metric("Silhouette", f"{s['silhouette']:.4f}")
-            c[2].metric("Davies-Bouldin", f"{s['davies_bouldin']:.4f}")
-            st.write("Cluster sizes:", s["sizes"])
+            c[0].metric("SSE (lower = tighter groups)", f"{s['sse']:,.0f}")
+            c[1].metric("Silhouette (−1 … 1, higher = clearer)", f"{s['silhouette']:.3f}")
+            c[2].metric("Group sizes", " · ".join(map(str, s["sizes"])))
             P, evr = cl.pca_2d(Z)
-            fig_out(viz.cluster_pca(P, labels, evr, f"{method} (k={k}) — PCA 2-D projection", samp[U.TARGET]))
-            if elbow and method == "K-Means":
-                sw = cl.kmeans_sweep(Z, range(2, 11), sil_sample=5000)
-                fig, axes = plt.subplots(1, 2, figsize=(12, 3.8))
-                axes[0].plot(sw.k, sw.sse_inertia, marker="o", color=U.BLUE); axes[0].set(title="Elbow (SSE)", xlabel="k")
-                axes[1].plot(sw.k, sw.silhouette_sample, marker="o", color=U.ORANGE); axes[1].set(title="Silhouette", xlabel="k")
-                fig_out(fig)
-            prof = cl.profile(F, labels, samp[U.TARGET])
-            st.subheader("Cluster profiles (fraud rate joined after clustering)")
-            st.dataframe(prof.round(3), use_container_width=True)
-            out = samp[["Time", "Amount"]].assign(cluster=labels, true_class_post_hoc=samp[U.TARGET].values)
-            csv_button(out.reset_index(), "Download clustering results (CSV)", "clustering_results.csv")
+            show_fig(viz.cluster_pca(P, labels, evr, f"{method}: {k} groups (2-D view)", samp[U.TARGET] if has_labels(df) else None))
+            prof = cl.profile(F, labels, samp[U.TARGET] if has_labels(df) else None)
+            st.subheader("What each group looks like")
+            st.dataframe(prof.round(2), use_container_width=True)
+            download(samp[["Time", "Amount"]].assign(group=labels).reset_index(), "Download groups", "groups.csv")
 
-elif page == "Association Rules":
-    st.title("Association Rules (Apriori)")
-    st.caption("Items: Amount quintile, period of the elapsed day, day 1/2, amount above the 99th percentile, Isolation-Forest flag. "
-               "Class is not an item; V1..V28 are excluded because they are anonymised.")
-    df = need_data()
+elif page == "🔗 Patterns (Apriori)":
+    st.title("Patterns (Association Rules)")
+    hint("Finds characteristics that often appear together, e.g. <i>very low amount + day 1 → evening</i>. "
+         "Uses amount size, time of day, day and an unusual-amount flag — not the fraud label.")
+    df = data()
     if df is not None:
-        a, b, c2, d = st.columns(4)
-        sup = a.slider("Minimum support", 0.001, 0.3, 0.01, 0.001, format="%.3f")
-        conf = b.slider("Minimum confidence", 0.05, 1.0, 0.3, 0.05)
-        maxr = c2.number_input("Maximum number of rules", 5, 500, 30, 5)
-        use_iso = d.checkbox("Include Isolation-Forest flag item", value=True)
-        if st.button("Run Apriori", type="primary"):
-            data, info, (Xtr, Xte, ytr, yte) = clean_and_split(df, 0.2, U.SEED)
-            flag = od.IsolationForestDetector().fit(Xtr).predict(Xtr) if use_iso else None
-            basket = ar.build_basket(Xtr, ar.fit_amount_edges(Xtr["Amount"]), float(Xtr["Amount"].quantile(0.99)), flag)
-            itemsets, rules = ar.mine_rules(basket, sup, conf, 3, int(maxr))
-            c = st.columns(3)
-            c[0].metric("Transactions", f"{len(basket):,}"); c[1].metric("Frequent itemsets", len(itemsets)); c[2].metric("Rules", len(rules))
+        a, b, c = st.columns(3)
+        sup = a.slider("Minimum support", 0.005, 0.2, 0.01, 0.005, help="How often the pattern must appear (share of transactions).")
+        conf = b.slider("Minimum confidence", 0.1, 1.0, 0.3, 0.05, help="How often the right side follows the left side.")
+        top = c.slider("Show top … rules", 5, 50, 15)
+        if st.button("▶️ Find patterns", type="primary"):
+            d = pp.arrange(pp.remove_duplicates(df if U.TARGET in df else df.assign(Class=0))[0])
+            basket = ar.build_basket(d, ar.fit_amount_edges(d["Amount"]), float(d["Amount"].quantile(0.99)))
+            itemsets, rules = ar.mine_rules(basket, sup, conf, 3, top)
+            st.session_state["res_ap"] = (itemsets, rules)
+        if "res_ap" in st.session_state:
+            itemsets, rules = st.session_state["res_ap"]
+            c = st.columns(2)
+            c[0].metric("Frequent item groups", len(itemsets))
+            c[1].metric("Rules found", len(rules))
             if rules.empty:
-                st.warning("No rules at these thresholds — lower the minimum support or confidence.")
+                st.warning("No rules found — lower the minimum support or confidence.")
             else:
-                st.dataframe(rules.round(4), use_container_width=True, hide_index=True)
-                top = rules.head(15).iloc[::-1]
-                fig, ax = plt.subplots(figsize=(10, 0.4 * len(top) + 1.5))
-                ax.barh([f"{x} -> {y}" for x, y in zip(top.antecedents, top.consequents)], top.lift, color=U.BLUE)
-                ax.set(xlabel="lift", title="Top rules by lift"); fig_out(fig)
-                fig, ax = plt.subplots(figsize=(7, 4.5))
-                scs = ax.scatter(rules.support, rules.confidence, c=rules.lift, cmap="Blues", s=40, edgecolor="grey")
-                fig.colorbar(scs, label="lift"); ax.set(xlabel="support", ylabel="confidence", title="Support vs confidence"); fig_out(fig)
-                csv_button(rules, "Download association rules (CSV)", "association_rules.csv")
-            with st.expander("Frequent itemsets"):
-                st.dataframe(itemsets.round(4), use_container_width=True, hide_index=True)
+                hint("<b>Lift</b> > 1 means the items appear together more often than by chance.")
+                st.dataframe(rules[["antecedents", "consequents", "support", "confidence", "lift"]].round(3), use_container_width=True, hide_index=True)
+                t = rules.head(15).iloc[::-1]
+                fig, ax = plt.subplots(figsize=(9, 0.38 * len(t) + 1.2))
+                ax.barh([f"{x} → {y}" for x, y in zip(t.antecedents, t.consequents)], t.lift, color=U.BLUE)
+                ax.set(xlabel="lift", title="Top rules by lift")
+                show_fig(fig)
+                download(rules, "Download rules", "association_rules.csv")
 
-elif page == "Model Comparison":
-    st.title("Model Comparison (saved experiment results)")
-    tabs = {"Classification": "classification_comparison.csv", "Imbalance strategies": "imbalance_comparison.csv",
-            "Cross-validation (PR-AUC)": "classification_cv_pr_auc.csv", "Outlier & anomaly methods": "outlier_anomaly_comparison.csv",
-            "Clustering": "clustering_comparison.csv", "Scaling": "scaling_comparison.csv", "Association rules": "apriori_rules.csv"}
-    found = False
-    for title, f in tabs.items():
+elif page == "📊 Results":
+    st.title("Saved Results")
+    hint("Results of the full experiment (notebook) on the complete dataset.")
+    files = {"Classifiers (test set)": "classification_comparison.csv", "Training vs test scores": "train_vs_test.csv",
+             "Unusual-transaction methods": "outlier_anomaly_comparison.csv", "Clustering": "clustering_comparison.csv",
+             "Association rules": "apriori_rules.csv"}
+    for title, f in files.items():
         p = U.TABLE_DIR / f
         if p.exists():
-            found = True
-            st.subheader(title)
-            t = pd.read_csv(p, keep_default_na=False, na_values=[""])
-            st.dataframe(t.round(4), use_container_width=True, hide_index=True)
-            csv_button(t, f"Download {f}", f)
-    for f in ("17_classifier_roc_pr.png", "18_classifier_metric_bars.png", "16_confusion_matrices.png", "14_outlier_roc_pr.png",
-              "15_outlier_comparison_bars.png", "25_apriori_top_rules.png"):
+            with st.expander(title, expanded=title.startswith("Classifiers")):
+                t = pd.read_csv(p, keep_default_na=False, na_values=[""])
+                st.dataframe(t.round(4), use_container_width=True, hide_index=True)
+                download(t, "Download", f)
+    for f in ("17_classifier_roc_pr.png", "16_confusion_matrices.png"):
         if (U.FIG_DIR / f).exists():
             st.image(str(U.FIG_DIR / f), use_container_width=True)
-    if not found:
-        st.info("Run the notebook to generate the comparison tables.")
 
 else:
-    st.title("About Project")
+    st.title("About")
     st.markdown(f"""
 **Credit Card Fraud Detection Using Data Mining Techniques** — Data Mining course project.
 
-* **Dataset:** Credit Card Fraud Detection (ULB Machine Learning Group), [Kaggle]({SOURCE_KAGGLE});
-  file used: public mirror `{SOURCE_MIRROR}` (verified: 284,807 rows, 31 columns, 492 frauds). License: Open Database License (DbCL v1.0).
-* **Techniques:** statistical outlier detection (SD, IQR, Z-score), anomaly detection (Isolation Forest, LOF), classification
-  (Logistic Regression, Decision Tree, Random Forest, XGBoost) with class weights / SMOTE / undersampling, clustering (K-Means,
-  agglomerative), association rules (Apriori).
-* **Leakage safeguards:** duplicates removed before the split, stratified split, preprocessing and resampling fitted on training data only,
-  `Class` never used by unsupervised methods.
-* **Limitations:** anonymised PCA features, two days of 2013 data, no merchant/customer context; outputs are predictions for study
-  purposes and are not validated for financial decisions.
+* **Data:** 284,807 card transactions from two days in September 2013 (ULB, [Kaggle]({SOURCE_KAGGLE})); 492 frauds (0.17%).
+  V1–V28 are anonymised features; Time = seconds since the first transaction; Amount = transaction amount.
+* **Methods:** fraud prediction (Logistic Regression, Decision Tree, Random Forest, XGBoost), unusual transactions
+  (Standard Deviation, IQR, Z-Score, Isolation Forest), groups (K-Means, hierarchical), patterns (Apriori).
+* **Important:** results are predictions for study purposes. "Suspicious" or "Predicted Fraud" does not mean confirmed fraud.
 """)

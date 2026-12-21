@@ -6,7 +6,9 @@ The test set is never resampled and keeps the original class distribution.
 """
 from __future__ import annotations
 
+import json
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -32,20 +34,39 @@ IMBALANCE = ["None", "Class weights", "SMOTE", "Random undersampling"]
 SCALE_FOR = {"Logistic Regression": "standard"}   # trees are scale-invariant: no scaler needed
 
 
+# Hyper-parameters. BASELINE = starting point of the tuning grid (library-style defaults).
+# DEFAULTS = settings chosen by 3-fold stratified CV on the TRAINING split only
+# (src/regularization.py -> outputs/tables/regularization_search.csv).
+BASELINE = {
+    "Logistic Regression": {"C": 1.0},
+    "Decision Tree": {"max_depth": 8, "min_samples_leaf": 5, "ccp_alpha": 0.0},
+    "Random Forest": {"n_estimators": 200, "max_depth": None, "min_samples_leaf": 1, "max_features": "sqrt"},
+    "XGBoost": {"n_estimators": 400, "max_depth": 5, "learning_rate": 0.05, "min_child_weight": 1, "reg_lambda": 1.0,
+                "gamma": 0.0, "subsample": 0.9, "colsample_bytree": 0.8},
+}
+DEFAULTS = {k: dict(v) for k, v in BASELINE.items()}
+_tuned = (Path(__file__).resolve().parents[1] / "outputs" / "results" / "regularization.json")
+if _tuned.exists():                                   # tuned settings written by src/regularization.py
+    for _name, _params in json.loads(_tuned.read_text())["chosen"].items():
+        DEFAULTS.setdefault(_name, {}).update(_params)
+
+
 def make_classifier(name: str, class_weight: bool, pos_weight: float = 1.0, seed: int = SEED, **params):
     cw = "balanced" if class_weight else None
+    p = {**DEFAULTS.get(name, {}), **params}
     if name == "Logistic Regression":
-        return LogisticRegression(C=params.get("C", 1.0), class_weight=cw, max_iter=2000, random_state=seed)
+        return LogisticRegression(C=p.get("C", 1.0), class_weight=cw, max_iter=2000, random_state=seed)
     if name == "Decision Tree":
-        return DecisionTreeClassifier(max_depth=params.get("max_depth", 8), min_samples_leaf=params.get("min_samples_leaf", 5),
+        return DecisionTreeClassifier(max_depth=p["max_depth"], min_samples_leaf=p["min_samples_leaf"], ccp_alpha=p["ccp_alpha"],
                                       class_weight=cw, random_state=seed)
     if name == "Random Forest":
-        return RandomForestClassifier(n_estimators=params.get("n_estimators", 200), max_depth=params.get("max_depth"),
-                                      min_samples_leaf=params.get("min_samples_leaf", 1),
-                                      class_weight="balanced_subsample" if class_weight else None, n_jobs=-1, random_state=seed)
+        return RandomForestClassifier(n_estimators=p["n_estimators"], max_depth=p["max_depth"], min_samples_leaf=p["min_samples_leaf"],
+                                      max_features=p["max_features"], class_weight="balanced_subsample" if class_weight else None,
+                                      n_jobs=-1, random_state=seed)
     if name == "XGBoost":
-        return XGBClassifier(n_estimators=params.get("n_estimators", 400), max_depth=params.get("max_depth", 5),
-                             learning_rate=params.get("learning_rate", 0.05), subsample=0.9, colsample_bytree=0.8,
+        return XGBClassifier(n_estimators=p["n_estimators"], max_depth=p["max_depth"], learning_rate=p["learning_rate"],
+                             min_child_weight=p["min_child_weight"], reg_lambda=p["reg_lambda"], gamma=p["gamma"],
+                             subsample=p["subsample"], colsample_bytree=p["colsample_bytree"],
                              scale_pos_weight=pos_weight if class_weight else 1.0, eval_metric="aucpr",
                              tree_method="hist", n_jobs=-1, random_state=seed)
     if name == "HistGradientBoosting":

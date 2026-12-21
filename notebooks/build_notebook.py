@@ -4,6 +4,8 @@ every figure (outputs/figures), table (outputs/tables), model (outputs/models) a
 python notebooks/build_notebook.py
 python -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=3600 notebooks/Credit_Card_Fraud_Detection.ipynb
 """
+import ast
+import sys
 from pathlib import Path
 
 import nbformat as nbf
@@ -236,6 +238,16 @@ Stratified 80/20 split (seed 42); the test set keeps the real 0.17 % fraud rate 
 Each model is an `imblearn` Pipeline: median imputer (+ StandardScaler for Logistic Regression) → optional resampler → classifier,
 so SMOTE / undersampling are applied **only inside `fit`, i.e. only to training data**.
 Imbalance options compared: none, class weights, SMOTE, random undersampling."""),
+          M("""### 10.0 Hyper-parameter tuning
+The tree models use tuned hyper-parameters that control model complexity — tree depth, minimum leaf size, and for XGBoost
+min_child_weight, L2 penalty (reg_lambda), gamma and row/column subsampling. They were chosen by `src/regularization.py` with
+3-fold stratified cross-validation **on the training split only**: among settings whose CV PR-AUC is within 0.01 of the best,
+the one with the smallest train-CV difference was taken. The rule uses training data only."""),
+          C("""reg = pd.read_csv(U.TABLE_DIR / 'regularization_search.csv')
+display(reg.round(4))
+print('Tuned settings used below:')
+for name in clf.MODEL_NAMES:
+    print(f'  {name:20s}', clf.DEFAULTS[name])"""),
           C("""results, probas, pipes = [], {}, {}
 for name in clf.MODEL_NAMES:
     for imb in clf.IMBALANCE:
@@ -263,7 +275,7 @@ cv_table = pd.DataFrame(cv_rows).round(4)
 U.save_table(cv_table, 'classification_cv_pr_auc.csv', index=False); display(cv_table)
 chosen = cv_table.loc[cv_table.groupby('model').cv_pr_auc_mean.idxmax()].set_index('model')
 display(chosen)"""),
-          C("""# Final comparison table: each model with its CV-chosen imbalance option, evaluated once on the untouched test set
+          C("""# Final comparison table: each model with its CV-chosen imbalance option, evaluated on the held-out test set
 final = []
 for name in clf.MODEL_NAMES:
     imb = chosen.loc[name, 'imbalance']
@@ -273,6 +285,30 @@ cmp = pd.DataFrame(final).set_index('model')[['imbalance', 'accuracy', 'precisio
 U.save_table(cmp, 'classification_comparison.csv'); display(cmp.round(4))
 best_name = cmp['pr_auc'].idxmax()
 print('Best model by PR-AUC (with F1/recall as tie-breakers):', best_name, '-', cmp.loc[best_name, 'imbalance'])"""),
+          M("### 10.1 Training vs cross-validation vs test scores"),
+          C("""# Each final model scored on the data it was trained on and on the untouched test set
+n_all = len(data)
+split_summary = pd.DataFrame({'rows': [len(y_train), len(y_test), n_all],
+                              'share_pct': [len(y_train) / n_all * 100, len(y_test) / n_all * 100, 100.0],
+                              'legitimate': [int((y_train == 0).sum()), int((y_test == 0).sum()), int((data.Class == 0).sum())],
+                              'fraud': [int(y_train.sum()), int(y_test.sum()), int(data.Class.sum())],
+                              'fraud_pct': [y_train.mean() * 100, y_test.mean() * 100, data.Class.mean() * 100]},
+                             index=['train', 'test', 'total (after removing duplicates)']).round(4)
+U.save_table(split_summary, 'split_summary.csv'); display(split_summary)
+tvt = []
+for name in clf.MODEL_NAMES:
+    imb = cmp.loc[name, 'imbalance']; pipe = pipes[(name, imb)]
+    for part, X, y in (('train', X_train, y_train), ('test', X_test, y_test)):
+        p = pipe.predict_proba(X)[:, 1]
+        m = ev.binary_metrics(y, (p >= 0.5).astype(int), p)
+        tvt.append({'model': name, 'imbalance': imb, 'data': part, **{k: m[k] for k in ('accuracy', 'precision', 'recall', 'f1', 'roc_auc', 'pr_auc')}})
+    c = cv_table[(cv_table.model == name) & (cv_table.imbalance == imb)].iloc[0]
+    tvt.append({'model': name, 'imbalance': imb, 'data': '5-fold CV (train)', 'pr_auc': c.cv_pr_auc_mean})
+tvt = pd.DataFrame(tvt)
+U.save_table(tvt, 'train_vs_test.csv', index=False)
+gap = tvt.pivot_table(index='model', columns='data', values='pr_auc')
+gap['train_minus_test'] = gap['train'] - gap['test']
+display(tvt.round(4)); display(gap.round(4))"""),
           C("""fig, axes = plt.subplots(1, len(cmp), figsize=(5 * len(cmp), 4.2))
 for ax, (name, r) in zip(axes, cmp.iterrows()):
     ev.plot_confusion(ax, np.array([[r.tn, r.fp], [r.fn, r.tp]]), f"{name}\\n({r.imbalance}, threshold 0.5)")
@@ -419,7 +455,7 @@ print('Outlier / anomaly detection (unsupervised, compared with fraud labels aft
 print('Clustering (5,000-transaction sample):'); display(clu_cmp)
 print('Scaling:'); display(scaling_table.pivot(index='model', columns='scaling', values='pr_auc').round(4))"""),
           M("""## 14. Final Conclusion
-* Accuracy is above 99.9 % for every reasonable classifier, but this is uninformative: always predicting *legitimate* scores 99.83 %.
+* Accuracy is uninformative here: always predicting *legitimate* already scores 99.83 %.
   Models are therefore judged on fraud recall, precision, F1 and PR-AUC.
 * The gradient-boosted model gives the best precision-recall trade-off (see Section 10 tables); the threshold can be moved to catch more
   frauds at the price of more false alarms.
@@ -427,10 +463,24 @@ print('Scaling:'); display(scaling_table.pivot(index='model', columns='scaling',
   are legitimate — unusual is not the same as fraudulent.
 * Clustering shows groups driven by amount and time of day; fraud is spread unevenly but no cluster is a fraud class.
 * Apriori on interpretable discretised attributes yields descriptive patterns only; the anonymised PCA features limit interpretability.
+* The test set holds only 95 frauds and was evaluated for more than one model configuration during development, so test scores
+  carry some uncertainty; cross-validation scores are reported alongside.
 * Limitations: two days of data from 2013, anonymised features, no customer or merchant context, and results are not validated for
   production or financial decisions.""")]
 
 nb = nbf.v4.new_notebook(cells=cells, metadata={"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}})
 out = Path(__file__).with_name("Credit_Card_Fraud_Detection.ipynb")
+from cell_comments import annotate  # noqa: E402
+
+annotate(nb)                                     # explanation before every code cell, comment on every statement
+if "--keep-outputs" in sys.argv and out.exists():
+    # reuse the outputs of the executed notebook; allowed only when the code of every cell is identical
+    old_code = [c for c in nbf.read(out, 4).cells if c.cell_type == "code"]
+    new_code = [c for c in nb.cells if c.cell_type == "code"]
+    key = lambda c: ast.dump(ast.parse(c.source.replace("%matplotlib inline", "matplotlib_inline")))
+    if [key(c) for c in old_code] != [key(c) for c in new_code]:
+        raise SystemExit("The code changed: execute the notebook again instead of using --keep-outputs")
+    for a, b in zip(old_code, new_code):
+        b.outputs, b.execution_count = a.outputs, a.execution_count
 nbf.write(nb, out)
 print("wrote", out)

@@ -1,4 +1,4 @@
-"""Train vs cross-validation vs test scores for every classifier (overfitting check).
+"""Train vs cross-validation vs test scores for every classifier.
 
 Each model is refitted with exactly the configuration reported in the notebook (its CV-chosen imbalance option,
 same seed and split) and scored on the training data it was fitted on and on the untouched test set.

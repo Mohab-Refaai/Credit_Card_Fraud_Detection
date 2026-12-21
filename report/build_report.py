@@ -64,13 +64,39 @@ def bullets(items):
     return [Paragraph(f"• {i}", BODY) for i in items]
 
 
+HEAD = {"f1": "F1", "roc_auc": "ROC-AUC", "pr_auc": "PR-AUC", "tp": "TP", "fn": "FN", "fp": "FP", "tn": "TN", "k": "k", "sse": "SSE",
+        "sse_inertia": "SSE (inertia)", "silhouette_sample": "Silhouette", "flagged_pct": "Flagged (%)", "precision_vs_fraud": "Precision",
+        "recall_vs_fraud": "Recall", "f1_vs_fraud": "F1", "roc_auc_score": "ROC-AUC", "pr_auc_score": "PR-AUC", "Unnamed: 0": "Method",
+        "cv_pr_auc_mean": "CV PR-AUC (mean)", "cv_pr_auc_std": "CV PR-AUC (sd)", "davies_bouldin": "Davies-Bouldin",
+        "fraud_rate_pct": "Fraud rate (%)", "matching_transactions": "Matching transactions", "sizes": "Cluster sizes"}
+
+
+def pretty(c):
+    c = str(c)
+    return HEAD.get(c, c.replace("_", " ")[:1].upper() + c.replace("_", " ")[1:])
+
+
+def auto_widths(rows):
+    """Column widths from the longest word (never broken) and the longest text (capped)."""
+    text = [[str(r[i]) for r in rows] for i in range(len(rows[0]))]
+    size = lambda w: sum(0.21 if ch.isupper() else 0.155 for ch in w)
+    low = [max(size(w) for c in col for w in (c.split() or [""])) + 0.5 for col in text]
+    want = [max(l, min(max(len(c) for c in col) * 0.15 + 0.45, 5)) for col, l in zip(text, low)]
+    total = W / cm
+    if sum(want) > total:                      # shrink towards the minimum widths
+        extra = max(total - sum(low), 0) / max(sum(want) - sum(low), 1e-9)
+        want = [l + (w - l) * min(extra, 1) for w, l in zip(want, low)]
+    return [w * cm for w in want]
+
+
 def table(df_or_rows, caption: str, col_widths=None, fmt=4):
     if isinstance(df_or_rows, pd.DataFrame):
         d = df_or_rows.copy()
-        rows = [list(map(str, d.columns))] + [[(f"{v:.{fmt}f}" if isinstance(v, float) else str(v)) for v in r] for r in d.itertuples(index=False)]
+        rows = [[pretty(c) for c in d.columns]] + [[(f"{v:.{fmt}f}" if isinstance(v, float) else str(v)) for v in r] for r in d.itertuples(index=False)]
     else:
         rows = df_or_rows
     TAB_N[0] += 1
+    col_widths = col_widths or auto_widths(rows)
     t = Table([[Paragraph(str(c), CELL) for c in r] for r in rows], colWidths=col_widths, hAlign="CENTER", repeatRows=1)
     t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e6edf6")), ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#c8c8c8")),
                            ("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
@@ -92,7 +118,7 @@ def fig(name, caption, max_h=15.5):
 
 def code_block(path: Path, start_marker: str | None = None):
     text = path.read_text(encoding="utf-8")
-    return [Paragraph(f"<b>{path.relative_to(ROOT).as_posix()}</b>", BODY), Preformatted(text, CODE, maxLineLength=155)]
+    return [Paragraph(f"<b>{path.relative_to(ROOT).as_posix()}</b>", BODY), Preformatted(text, CODE, maxLineLength=130)]
 
 
 def build():
@@ -124,6 +150,29 @@ def build():
     toc.levelStyles = [ParagraphStyle("t0", fontSize=10.5, leading=15, leftIndent=0, fontName="Helvetica-Bold"),
                        ParagraphStyle("t1", fontSize=9.5, leading=13, leftIndent=14)]
     story += [toc, PageBreak()]
+    req = [["Requirement", "What was done", "Where"],
+           ["1. Dataset and goal", "One real dataset (284,807 card transactions); problem domain, objective, techniques and why they fit", "Section 1"],
+           ["2.1 Missing values", "isnull().sum() and % per column; median SimpleImputer", "2.2 step 1"],
+           ["2.2 Irrelevant variables", "Search for ID-like and constant columns", "2.2 step 2"],
+           ["2.3 Duplicates", "duplicated() and drop_duplicates()", "2.2 step 3"],
+           ["2.4 Outliers", "Box plots, impossible-value checks; valid extremes kept", "2.2 step 4, 4.1"],
+           ["2.5 Scaling", "Unscaled, StandardScaler and MinMaxScaler versions", "2.2 step 5, 4.4"],
+           ["2.6 Inconsistent entries", "strip() and lower() on text columns", "2.2 step 6"],
+           ["2.7 Logical arrangement", "Transactions in rows, features in columns, named index", "2.2 step 7"],
+           ["2.8 Encoding", "One-hot basket table for association rules; no categorical feature in the dataset", "2.2 step 8"],
+           ["3. Visualisation", "Line plot with rolling mean and control limits, bar, pie, histograms, Q-Q, box plots before/after, scatter, bubble, score plots", "2.1, 4.1, 4.2"],
+           ["4.1 Inputs and outputs", "Defined for every technique", "2.3"],
+           ["4.2 Outlier detection", "Standard Deviation, IQR, Z-Score (+ Isolation Forest, LOF)", "4.2"],
+           ["4.2 Classification", "Logistic Regression, Decision Tree, Random Forest, XGBoost", "4.3"],
+           ["4.2 Clustering", "K-Means and hierarchical", "4.5"],
+           ["4.2 Association rules", "Apriori", "4.6"],
+           ["4.3 Evaluation", "Stratified split, cross-validation, confusion matrix, precision, recall, F1, accuracy, ROC/AUC, PR curve; SSE; support, confidence, lift", "4.2 - 4.6"],
+           ["5. Comparison", "ROC curves on the same axes, metric bar charts, rules by lift, effect of scaling", "4.2 - 4.6"],
+           ["6. GUI", "Streamlit app: CSV upload or default data, method and parameters, run button, tables, plots, evaluation", "4.7"],
+           ["7. Report and submission", "Four sections, source code, notebook, app, data instructions, ZIP", "This report"]]
+    story += [Paragraph("Project requirements and where they are covered", H1)]
+    story += table(req, "Coverage of the project requirements.", [4 * cm, 10 * cm, 2.9 * cm])
+    story += [PageBreak()]
 
     # ------------------------------------------------------------------ SECTION 1
     story += [Paragraph("Section 1 - Problem Domain and Objectives", H1), Paragraph("1.1 Problem domain and real-world objective", H2),
@@ -162,42 +211,53 @@ def build():
                 "284,315 legitimate vs 492 fraud transactions (578 : 1). Predicting every transaction as legitimate would give 99.83 % accuracy "
                 "while catching no fraud, so accuracy alone is misleading.")]
     story += fig("01_class_distribution_bar_pie.png", "Class distribution: bar chart (log scale) and pie chart.")
-    story += [Paragraph("2.2 Data cleaning and preprocessing", H2)]
-    story += bullets([
-        f"<b>Missing values:</b> isnull().sum() and percentages per column — {prep['missing_total']} missing values. A median SimpleImputer "
-        "(robust for the skewed Amount) is kept inside every pipeline as a safeguard for uploaded files and is fitted on training data only.",
-        f"<b>Irrelevant / constant / ID-like columns:</b> constant = {prep['constant_columns'] or 'none'}, ID-like = {prep['id_like_columns'] or 'none'}. "
-        "No column was removed: Time is a genuine elapsed-time feature and Amount is the key business variable.",
-        f"<b>Duplicates:</b> duplicated() found {dup['duplicates']:,} exact duplicate rows ({dup['duplicates_by_class'].get('1', dup['duplicates_by_class'].get(1, 0))} of them frauds). "
-        f"They were removed with drop_duplicates() <i>before</i> the split so identical transactions cannot appear in both train and test: "
-        f"{dup['rows_before']:,} → {dup['rows_after']:,} rows.",
-        f"<b>Outliers:</b> box plots and IQR counts per feature; impossible-value checks {prep['impossible_values']} — no data errors. "
-        "Extreme but valid transactions were kept, because detecting them is part of the project.",
-        "<b>Inconsistent entries:</b> strip() / lower-case normalisation runs on text columns; the dataset has none, so nothing changed.",
-        "<b>Logical arrangement:</b> one transaction per row (index transaction_id), 30 feature columns + Class, float64 features, int64 target.",
-        "<b>Encoding:</b> not required for the original data (all numeric; target already 0/1). One-hot encoding is used for the Apriori basket.",
-        f"<b>Split:</b> stratified train_test_split, test_size = 0.2, random_state = 42 → train {prep['train_rows']:,} ({prep['train_frauds']} frauds), "
-        f"test {prep['test_rows']:,} ({prep['test_frauds']} frauds); the test set keeps the original fraud rate and is never resampled.",
-        "<b>Scaling:</b> three versions — none, StandardScaler, MinMaxScaler — built with ColumnTransformer/Pipeline and fitted on the training "
-        "split only. SMOTE and random undersampling run inside imbalanced-learn pipelines, i.e. only on training data during fit."])
-    story += [P("<b>Key preprocessing code</b> (full code in Section 3):"),
-              Preformatted("""raw = load_dataset(strict_size=True)                  # schema + size validated
-miss = pp.missing_report(raw)                          # isnull().sum() and %
-dedup, info = pp.remove_duplicates(raw)                # duplicated() / drop_duplicates() before splitting
-data = pp.arrange(dedup)                               # rows = transactions, clear index, numeric dtypes
-X_train, X_test, y_train, y_test = pp.split(data, test_size=0.2)        # stratify=y, seed 42
-pipe = ImbPipeline([('prep', make_preprocessor('standard')),             # imputer + scaler fitted on train only
-                    ('resample', SMOTE(random_state=42)),                # applied only during fit (training data)
-                    ('clf', LogisticRegression(max_iter=2000))])""", CODE)]
-    sp = T("split_summary.csv").rename(columns={"Unnamed: 0": "part"})
-    sp.columns = ["Part", "Rows", "Share (%)", "Legitimate", "Fraud", "Fraud (%)"]
-    story += [P("<b>Train / test split.</b> After removing duplicates, the data was split <b>80 % training / 20 % test</b> with "
-                "stratification on Class (random_state = 42), so both parts keep the same fraud rate. The training part is also used for "
-                "5-fold stratified cross-validation (each fold: 80 % of the training data to fit, 20 % to validate). The test part is used "
-                "once, for the final results.")]
-    sp["Share (%)"] = sp["Share (%)"].round(2); sp["Fraud (%)"] = sp["Fraud (%)"].round(4)
-    story += table(sp, "Stratified 80/20 train/test split (after removing 1,081 duplicate rows).")
+    story += [Paragraph("2.2 Data cleaning and preprocessing (steps 1 to 8)", H2)]
+    iv = prep["impossible_values"]
+    dup_fraud = dup["duplicates_by_class"].get("1", dup["duplicates_by_class"].get(1, 0))
+    story += [P(f"<b>Step 1 - Missing values.</b> isnull().sum() and the percentage were calculated for all {prep['raw_shape'][1]} columns. "
+                f"Result: <b>{prep['missing_total']} missing values</b> (0 % in every column), so no row or column was dropped. A SimpleImputer with the "
+                "<b>median</b> (suitable for the skewed Amount) stays in every pipeline to protect against missing values in uploaded files."),
+              P(f"<b>Step 2 - Irrelevant variables.</b> Constant columns: {', '.join(prep['constant_columns']) or 'none'}. ID-like columns: "
+                f"{', '.join(prep['id_like_columns']) or 'none'}. No column was removed: Time is a real elapsed-time feature and Amount is the key "
+                "business variable."),
+              P(f"<b>Step 3 - Duplicates.</b> duplicated() found <b>{dup['duplicates']:,}</b> exact duplicate rows ({dup_fraud} of them frauds). They were "
+                "removed with drop_duplicates() before the split, so the same transaction cannot be in both the training and the test data.")]
+    story += table([["", "Rows", "Columns"], ["Before", f"{dup['rows_before']:,}", prep["raw_shape"][1]],
+                    ["Duplicates removed", f"{dup['duplicates']:,}", "-"], ["After", f"{dup['rows_after']:,}", prep["raw_shape"][1]]],
+                   "Dataset size before and after removing duplicates.", [6 * cm, 4 * cm, 4 * cm])
+    story += [P("<b>Step 4 - Outliers.</b> Box plots (Section 4.1) and the 1.5 x IQR rule show many extreme values. Only clear data errors should be "
+                "fixed, so impossible values were checked: none exist. The extreme values are valid transactions and were <b>kept</b>, because "
+                "unusual transactions are what the project tries to detect.")]
+    story += table([["Check for data errors", "Rows found"]] + [[k.replace("_", " "), v] for k, v in iv.items()],
+                   "Impossible-value checks.", [8 * cm, 4 * cm])
+    iq = T("iqr_outliers_per_feature.csv"); iq.columns = ["Feature", "IQR outliers", "Outliers (%)", "Skewness"]
+    story += table(iq.head(8).round(3), "The eight features with the most IQR outliers (all kept).", [4 * cm] * 4, fmt=3)
+    story += [P("<b>Step 5 - Scaling.</b> Three versions of the data were created: without scaling, StandardScaler and MinMaxScaler. The scalers are "
+                "fitted on the training data only. Their effect on each method is compared in Section 4.4.")]
+    sv = T("scaling_versions_summary.csv"); sv.columns = ["Version", "Feature", "Mean", "SD", "Min", "Max"]
+    sv["Version"] = sv["Version"].replace({"none": "Unscaled", "standard": "StandardScaler", "minmax": "MinMaxScaler"})
+    story += table(sv, "Four example features in the three versions (training data).", [3.6 * cm, 2.6 * cm] + [2.5 * cm] * 4, fmt=3)
+    story += [P("<b>Step 6 - Inconsistent entries.</b> strip() and lower() are applied to text columns to remove spaces and unify categories. "
+                "This dataset has <b>no text columns</b>, so nothing had to be changed; the step still protects uploaded files."),
+              P("<b>Step 7 - Logical arrangement.</b> One transaction per row, one feature per column (Time, V1-V28, Amount, then Class), numeric types "
+                "and a named index (transaction_id)."),
+              P("<b>Step 8 - Categorical encoding.</b> All features are numeric and Class is already 0/1, so no Label or One-Hot encoding is needed for "
+                "the models. For association rules the transactions were converted to a <b>one-hot basket table</b> (one column per item):")]
+    bk = T("apriori_basket_sample.csv").iloc[:3, 1:7]
+    story += table(bk, "First three rows and six items of the one-hot basket table.")
+    sp = T("split_summary.csv"); sp.columns = ["Part", "Rows", "Share (%)", "Legitimate", "Fraud", "Fraud (%)"]
+    sp["Share (%)"] = sp["Share (%)"].round(2)
+    story += [P("<b>Train / test split.</b> The clean data was split <b>80 % training / 20 % test</b>, stratified on Class (random_state = 42), so both "
+                "parts have the same fraud rate. The test part is used only for evaluation: no model, scaler or resampler is fitted on it, and "
+                "settings are selected by cross-validation on the training part.")]
+    story += table(sp, "Stratified 80/20 train/test split.")
     story += [Paragraph("2.3 Modelling techniques", H2)]
+    story += table([["Technique", "Input X", "Output", "Evaluation"],
+                    ["Outlier detection", "V1-V28 and log Amount, no labels", "Outlier score and flag per transaction", "Precision, recall, F1, ROC/AUC, PR curve against the labels"],
+                    ["Classification", "All 30 features, label Class", "Predicted class and fraud probability", "Confusion matrix, accuracy, precision, recall, F1, ROC/AUC, PR curve"],
+                    ["Clustering", "Scaled V1-V28, log Amount, Time; no labels", "Cluster number per transaction", "SSE, silhouette"],
+                    ["Association rules", "One-hot basket table; no labels", "Frequent itemsets and rules", "Support, confidence, lift"]],
+                   "Inputs, outputs and evaluation of each technique.", [3 * cm, 4.7 * cm, 4.4 * cm, 4.8 * cm])
     story += bullets([
         "<b>Statistical outliers</b> on V1–V28 and log1p(Amount) (Time excluded: elapsed time with a day/night cycle is not an outlier dimension). "
         "Score = most extreme standardised deviation: |x−mean|/sd (SD), distance beyond Q1/Q3 in IQR units (IQR), robust modified z (Z-score). "
@@ -205,13 +265,26 @@ pipe = ImbPipeline([('prep', make_preprocessor('standard')),             # imput
         "training transactions (chosen without labels); thresholds are configurable.",
         "<b>Isolation Forest</b> (200 trees, contamination 0.002) and <b>Local Outlier Factor</b> (novelty mode, 35 neighbours, 30,000-transaction "
         "training sample) on standardised features, fitted without labels.",
-        "<b>Classification:</b> Logistic Regression (standardised), Decision Tree (depth 8), Random Forest (200 trees), XGBoost (400 trees, depth 5); "
-        "each with no imbalance handling, class weights, SMOTE and random undersampling. The imbalance option per model is chosen by 5-fold "
-        "stratified cross-validation on the training set (PR-AUC); the test set is used once.",
+        "<b>Classification:</b> Logistic Regression (standardised), Decision Tree, Random Forest and XGBoost, each with no imbalance handling, "
+        "class weights, SMOTE and random undersampling. Tree hyper-parameters (depth, leaf size, XGBoost regularisation) are tuned and the "
+        "imbalance option per model is chosen by stratified cross-validation on the training set (PR-AUC), not on the test set.",
         "<b>Clustering:</b> K-Means (k = 2–10, 50,000-transaction training sample) and agglomerative clustering (ward / complete / average / single, "
         "5,000-transaction sample because it is O(n²)), on standardised V1–V28, log Amount and Time; Class excluded.",
         "<b>Apriori</b> (mlxtend) on a one-hot basket of interpretable items: Amount quintile, period of the elapsed day, day 1/2, amount above the "
         "99th percentile and the Isolation-Forest flag. Class is not an item."])
+    reg = U.load_json("regularization.json")
+    if reg:
+        rs = T("regularization_search.csv")
+        story += [P("<b>Hyper-parameter tuning.</b> For each tree model a grid of settings was evaluated with 3-fold stratified "
+                    "cross-validation on the training split only. Among the settings whose CV PR-AUC is within 0.01 of the best, the one with "
+                    "the smallest difference between training-fold and validation-fold PR-AUC (the best-generalising, simplest model) was "
+                    "selected. Selected settings:")]
+        sel_rows = [["Model", "Selected hyper-parameters", "Train-fold PR-AUC", "CV PR-AUC"]]
+        for name, params in reg["chosen"].items():
+            r = rs[(rs.model == name) & (rs.params == json.dumps(params))].iloc[0]
+            sel_rows.append([name, ", ".join(f"{k}={v}" for k, v in params.items()), f"{r.train_pr_auc:.4f}", f"{r.cv_pr_auc:.4f}"])
+        story += table(sel_rows, "Tuned hyper-parameters (3-fold CV on the training split; full grid in outputs/tables/regularization_search.csv).",
+                       col_widths=[3 * cm, 8.5 * cm, 2.3 * cm, 2.2 * cm])
     story += [Paragraph("2.4 Evaluation methodology", H2)]
     story += bullets(["Classification: accuracy, fraud precision, recall, F1, ROC-AUC, PR-AUC (average precision), confusion matrix, ROC and "
                       "PR curves; decision threshold additionally tuned on out-of-fold training predictions.",
@@ -223,17 +296,26 @@ pipe = ImbPipeline([('prep', make_preprocessor('standard')),             # imput
 
     # ------------------------------------------------------------------ SECTION 3
     story += [PageBreak(), Paragraph("Section 3 - Source Code", H1),
-              P("The complete project is in the submission ZIP. Layout: <b>src/</b> (data_loader, preprocessing, visualization, outlier_detection, "
-                "classification, clustering, association_rules, evaluation, utils), <b>app/app.py</b> (Streamlit GUI, 10 pages), "
-                "<b>notebooks/Credit_Card_Fraud_Detection.ipynb</b> (executed end-to-end; generates every figure and table), "
-                "<b>tests/test_project.py</b> (23 automated tests incl. leakage checks and GUI runs). The core modules follow."),
-              Paragraph("3.1 GUI overview", H2),
-              P("app/app.py — sidebar with 10 pages (Dashboard, Dataset Explorer, Data Preprocessing, Classification, Outlier Detection, Anomaly "
-                "Detection, Clustering, Association Rules, Model Comparison, About). Each analysis page has parameter controls, a Run button, "
-                "metric cards, at least two plots, an output table and CSV download buttons. It calls the same src/ functions as the notebook.")]
-    for mod in ("data_loader", "preprocessing", "outlier_detection", "classification", "clustering", "association_rules", "evaluation"):
-        story += [Paragraph(f"3.{['data_loader', 'preprocessing', 'outlier_detection', 'classification', 'clustering', 'association_rules', 'evaluation'].index(mod) + 2} src/{mod}.py", H2)]
-        story += code_block(ROOT / "src" / f"{mod}.py")
+              P("The code is organised in small modules that are used by both the notebook and the app. The main modules are listed below; "
+                "all the files are in the submission ZIP and online: https://github.com/Mohab-Refaai/Credit_Card_Fraud_Detection. The notebook has an explanation before every code cell and a "
+                "comment on every statement.")]
+    story += table([["File", "What it does"],
+                    ["src/data_loader.py", "Loads the dataset and checks its columns, types and size; validates uploaded files"],
+                    ["src/preprocessing.py", "Missing values, duplicates, irrelevant columns, text cleaning, outlier checks, split and scaling"],
+                    ["src/visualization.py", "All the plots of the project"],
+                    ["src/outlier_detection.py", "Standard Deviation, IQR, Z-Score, Isolation Forest and Local Outlier Factor"],
+                    ["src/classification.py", "The four classifiers and the imbalance options (class weights, SMOTE, undersampling)"],
+                    ["src/regularization.py", "Hyper-parameter search with cross-validation on the training data"],
+                    ["src/clustering.py", "K-Means, hierarchical clustering, SSE, silhouette and cluster profiles"],
+                    ["src/association_rules.py", "One-hot basket table and Apriori rules"],
+                    ["src/evaluation.py", "Metrics, confusion matrix, ROC and precision-recall curves, threshold tables"],
+                    ["app/app.py", "The Streamlit application (8 pages)"],
+                    ["notebooks/Credit_Card_Fraud_Detection.ipynb", "Runs the whole analysis and creates every figure and table"],
+                    ["tests/test_project.py", "Automated tests: data checks, no leakage between train and test, every method, app pages"]],
+                   "Source files of the project.", [7 * cm, 9.9 * cm])
+    for n, mod in enumerate(("data_loader", "preprocessing", "outlier_detection", "classification", "clustering", "association_rules",
+                             "evaluation"), 1):
+        story += [Paragraph(f"3.{n} src/{mod}.py", H2)] + code_block(ROOT / "src" / f"{mod}.py")
 
     # ------------------------------------------------------------------ SECTION 4
     story += [PageBreak(), Paragraph("Section 4 - Visualisations and Results", H1), Paragraph("4.1 Exploratory analysis", H2)]
@@ -257,7 +339,7 @@ pipe = ImbPipeline([('prep', make_preprocessor('standard')),             # imput
                 f"confirming that many frauds are statistically unusual. At practical alert rates, however, most flagged transactions are "
                 f"legitimate: the best F1 against the fraud labels is {best_o.f1_vs_fraud:.3f} ({best_o.method}, precision {best_o.precision_vs_fraud:.3f}, "
                 f"recall {best_o.recall_vs_fraud:.3f}). Unusual is not the same as fraudulent.")]
-    story += table(T("outlier_threshold_sweep_sd.csv").round(4), "Standard-deviation method at different thresholds (test set).")
+    story += table(T("outlier_threshold_sweep_sd.csv").drop(columns=["method"]).round(4), "Standard-deviation method at different thresholds (test set).")
     for f, c in [("12_outlier_scores_standard_deviation.png", "SD method: score distribution with threshold."),
                  ("12_outlier_scores_iqr.png", "IQR method: score distribution with threshold."),
                  ("12_outlier_scores_z-score.png", "Z-score method: score distribution with threshold."),
@@ -268,29 +350,28 @@ pipe = ImbPipeline([('prep', make_preprocessor('standard')),             # imput
 
     story += [Paragraph("4.3 Classification", H2)]
     show = cmp[["model", "imbalance", "accuracy", "precision", "recall", "f1", "roc_auc", "pr_auc", "tp", "fn", "fp"]].round(4)
-    story += table(show, "Classifiers on the untouched test set (threshold 0.5); each with the imbalance option chosen by 5-fold CV on training data.")
+    story += table(show, "Classifiers on the held-out test set (threshold 0.5); each with the imbalance option chosen by 5-fold CV on training data.")
     story += [P(f"<b>Best model: {best}</b> ({b.imbalance}) — highest PR-AUC ({b.pr_auc:.4f}) with fraud precision {b.precision:.3f}, "
                 f"recall {b.recall:.3f}, F1 {b.f1:.3f} and accuracy {b.accuracy:.4f}. It catches {int(b.tp)} of {int(b.tp + b.fn)} test frauds "
                 f"with {int(b.fp)} false alarms among {int(b.fp + b.get('tn', 0)) if 'tn' in b else 'the'} legitimate transactions. "
                 f"With the decision threshold tuned on out-of-fold training predictions ({cls['tuned_threshold']:.3f}) the test result is precision "
-                f"{tuned['precision']:.3f}, recall {tuned['recall']:.3f}, F1 {tuned['f1']:.3f}. Every model exceeds 99 % accuracy, which says "
+                f"{tuned['precision']:.3f}, recall {tuned['recall']:.3f}, F1 {tuned['f1']:.3f}. Accuracy ranges from {cmp.accuracy.min() * 100:.2f} % to {cmp.accuracy.max() * 100:.2f} %, which says "
                 "little: the always-legitimate baseline already scores 99.83 %.")]
     tvt = T("train_vs_test.csv")
     rows = [["Model (imbalance)", "Data", "Accuracy", "Precision", "Recall", "F1", "ROC-AUC", "PR-AUC"]]
     for r in tvt.itertuples():
         fmt = lambda v: "n/a" if pd.isna(v) else f"{v:.4f}"
         rows.append([f"{r.model} ({r.imbalance})", r.data, fmt(r.accuracy), fmt(r.precision), fmt(r.recall), fmt(r.f1), fmt(r.roc_auc), fmt(r.pr_auc)])
-    story += table(rows, "Overfitting check: every classifier scored on its own training data, in 5-fold cross-validation and on the test set "
-                         "(threshold 0.5; precision/recall/F1 refer to the fraud class).")
+    story += table(rows, "Training vs cross-validation vs test scores of every classifier (threshold 0.5; precision/recall/F1 refer to "
+                         "the fraud class).")
     g = tvt.pivot_table(index="model", columns="data", values="pr_auc")
-    story += [P("<b>Train vs test.</b> Random Forest and XGBoost fit the training data almost perfectly (training PR-AUC "
-                f"{g.loc['Random Forest', 'train']:.3f} and {g.loc['XGBoost', 'train']:.3f}), so they partly memorise the 378 training frauds. "
-                "This does not inflate the reported results: all results in this report come from the test set, which the models never saw, "
-                "and the test PR-AUC is close to the cross-validated PR-AUC on unseen folds (XGBoost: test "
-                f"{g.loc['XGBoost', 'test']:.3f} vs CV {g.loc['XGBoost', '5-fold CV (train)']:.3f}; Random Forest: {g.loc['Random Forest', 'test']:.3f} "
-                f"vs {g.loc['Random Forest', '5-fold CV (train)']:.3f}). The Decision Tree (depth 8) shows the largest relative drop "
-                f"(train PR-AUC {g.loc['Decision Tree', 'train']:.3f} → test {g.loc['Decision Tree', 'test']:.3f}), and Logistic Regression has "
-                "the smallest gap but low precision. A test score far above the CV score would indicate leakage; that is not observed.")]
+    cvc = "5-fold CV (train)"
+    story += [P("<b>Training vs test.</b> Headline results come from the test set, which no model was fitted on. The table shows each "
+                "model's score on its training data, in cross-validation and on the test set: "
+                + "; ".join(f"{m} train {g.loc[m, 'train']:.3f} / CV {g.loc[m, cvc]:.3f} / test {g.loc[m, 'test']:.3f}" for m in g.index)
+                + f". The test PR-AUC is {(g[cvc] - g.test).min():.2f} to {(g[cvc] - g.test).max():.2f} below the cross-validated value for every model. "
+                "Some difference is expected with only 95 frauds in the test set, and no test score is above its CV score, so there is no sign of "
+                "data leakage. The test scores are the more cautious estimate of performance on new transactions.")]
     cv = T("classification_cv_pr_auc.csv")
     story += table(cv.round(4), "5-fold stratified cross-validation (training set) — PR-AUC per model and imbalance option.")
     imb = T("classification_all_experiments.csv")[["model", "imbalance", "precision", "recall", "f1", "pr_auc"]].round(4)
@@ -302,8 +383,8 @@ pipe = ImbPipeline([('prep', make_preprocessor('standard')),             # imput
     story += [P("<b>Imbalance handling.</b> Class weights, SMOTE and undersampling raise fraud recall, but the effect on precision depends "
                 f"on the model. For Logistic Regression precision collapses (none: {pr('Logistic Regression', 'None')}; class weights: "
                 f"{pr('Logistic Regression', 'Class weights')}), and random undersampling collapses precision for every model "
-                f"(e.g. XGBoost: {pr(clf_best_tree, 'Random undersampling')}). The tree ensembles keep high precision with class weights or "
-                f"SMOTE (XGBoost class weights: {pr(clf_best_tree, 'Class weights')}). The option per model was therefore chosen by "
+                f"(e.g. XGBoost: {pr(clf_best_tree, 'Random undersampling')}). With class weights XGBoost keeps high precision "
+                f"({pr(clf_best_tree, 'Class weights')}), more than with SMOTE ({pr(clf_best_tree, 'SMOTE')}). The option per model was therefore chosen by "
                 "cross-validation on training data rather than on the test set."),
               P("<b>False negatives vs false positives.</b> A false negative is a missed fraud — direct financial loss. A false positive blocks or "
                 "delays a legitimate customer and costs analyst time. The threshold table below shows how moving the threshold trades one "
@@ -327,7 +408,11 @@ pipe = ImbPipeline([('prep', make_preprocessor('standard')),             # imput
     story += table(T("kmeans_k_sweep.csv").round(4), "K-Means on 50,000 training transactions: SSE (inertia) and silhouette for k = 2–10.")
     story += table(T("clustering_comparison.csv").round(4), f"K-Means vs hierarchical (Ward) clustering with k = {clu['k']} on the same 5,000-transaction sample.")
     story += table(T("hierarchical_linkage_comparison.csv").round(4), "Agglomerative clustering: linkage methods compared.")
-    story += table(T("kmeans_cluster_profiles.csv").round(3), "K-Means cluster profiles (fraud columns joined after clustering).")
+    pf = T("kmeans_cluster_profiles.csv")
+    pf_rows = [["Mean of"] + [f"Cluster {int(c)}" for c in pf.cluster]]
+    for c in pf.columns[1:]:
+        pf_rows.append([pretty(c.replace("mean_", ""))] + [f"{int(v):,}" if c in ("size", "fraud_count") else f"{v:.2f}" for v in pf[c]])
+    story += table(pf_rows, "K-Means cluster profiles: size, feature means and, joined after clustering, the frauds in each cluster.")
     for f, c in [("21_kmeans_elbow_silhouette.png", "Elbow curve and silhouette score."), ("22_kmeans_pca.png", "K-Means clusters in a PCA 2-D projection; right: true labels shown only after clustering."),
                  ("23_dendrogram.png", "Dendrogram (Ward, 5,000-transaction sample)."), ("24_hierarchical_pca.png", "Hierarchical clusters in a PCA 2-D projection.")]:
         story += fig(f, c, 10)
@@ -355,12 +440,33 @@ pipe = ImbPipeline([('prep', make_preprocessor('standard')),             # imput
                 f"{ex.fraud_rate_pct.iloc[1]:.2f} %) are only slightly above the 0.17 % baseline. Apriori is therefore of limited value on this "
                 "anonymised, continuous dataset; this is reported rather than hidden.")]
 
-    story += [Paragraph("4.7 Key findings and limitations", H2)]
-    story += bullets([f"{best} gives the best precision-recall trade-off (PR-AUC {b.pr_auc:.3f}); accuracy (> 99.9 %) does not discriminate between models.",
-                      "Unsupervised detectors rank fraud well (ROC-AUC > 0.9) but flag many legitimate transactions; they suit screening, not decisions.",
-                      "Resampling and class weights trade precision for recall; for the tree ensembles class weights / SMOTE or threshold tuning give a balanced operating point, while undersampling collapses precision.",
+    story += [Paragraph("4.7 GUI application (Streamlit)", H2),
+              P("A non-technical user can run the whole analysis in the browser, without the notebook. Online: "
+                "https://credit-card-fraud-detection-dm.streamlit.app - local: streamlit run app/app.py. Test file for upload: "
+                "data/sample/demo_transactions.csv (1,095 transactions from the test part: 1,000 legitimate and 95 frauds; the fraud share is "
+                "much higher than in reality, so its precision is not comparable with the test-set results above).")]
+    story += table([["GUI requirement", "In the app"],
+                    ["Load data", "Start page: drag and drop a CSV, or load the demo file / full dataset with one click"],
+                    ["Choose method and parameters", "Drop-down for the method; sliders for threshold, share to flag, k, sample size, minimum support, minimum confidence, test size"],
+                    ["Run and show results", "One run button per page; output table (predictions, flags, clusters or rules), plots and CSV download"],
+                    ["Show evaluation", "Confusion matrix, precision, recall, F1, AUC; SSE for clustering; support, confidence, lift for rules"]],
+                   "GUI requirements and how the app covers them.", [4.5 * cm, 12.4 * cm])
+    for f, c in [("gui_1_start.png", "Start page: load data by button or drag and drop."),
+                 ("gui_2_check.png", "Check Transactions: predictions of the trained model for the demo file."),
+                 ("gui_3_train.png", "Train a Model: test metrics, confusion matrix, ROC and PR curves."),
+                 ("gui_4_unusual.png", "Unusual Transactions: flagged transactions, score histogram and scatter plot."),
+                 ("gui_5_groups.png", "Groups: K-Means clusters with SSE and silhouette."),
+                 ("gui_6_patterns.png", "Patterns: Apriori rules with support, confidence and lift.")]:
+        story += fig(f, "GUI - " + c, 11)
+
+    story += [Paragraph("4.8 Key findings and limitations", H2)]
+    story += bullets([f"{best} gives the best precision-recall trade-off (PR-AUC {b.pr_auc:.3f}); accuracy is dominated by the legitimate class and is not a useful ranking criterion.",
+                      f"Unsupervised detectors rank fraud well above chance (ROC-AUC {ot.roc_auc_score.min():.2f} to {ot.roc_auc_score.max():.2f}) but most flagged transactions are legitimate; they suit screening, not decisions.",
+                      "Resampling and class weights trade precision for recall; random undersampling collapses precision for every model.",
                       "Limitations: two days of 2013 data from one issuer; anonymised features limit interpretation; 1,081 duplicates removed; "
-                      "random (not time-based) split; results are not validated for production or financial decisions."])
+                      "random (not time-based) split; the test set contains only 95 frauds and was evaluated for more than one model configuration during "
+                      "development, so test scores carry some uncertainty and may be slightly optimistic (cross-validation scores are given alongside); "
+                      "results are not validated for production or financial decisions."])
     story += [Paragraph("References", H1)]
     story += bullets(["Dal Pozzolo, A., Caelen, O., Johnson, R. A., Bontempi, G. (2015). Calibrating Probability with Undersampling for Unbalanced "
                       "Classification. IEEE Symposium Series on Computational Intelligence.",

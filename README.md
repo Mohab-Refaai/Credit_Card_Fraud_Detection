@@ -12,7 +12,8 @@ between interpretable transaction characteristics. **An anomaly is not necessari
 
 ## 3. Dataset
 Credit Card Fraud Detection (Machine Learning Group, ULB), <https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud>,
-licence DbCL v1.0. Included as `data/raw/creditcard.csv` (downloaded from the identical public mirror
+licence DbCL v1.0. The ZIP includes it as `data/raw/creditcard.csv`; it is not in the GitHub repository because of its size (144 MB), and the
+code downloads it automatically when it is missing (source: downloaded from the identical public mirror
 <https://storage.googleapis.com/download.tensorflow.org/data/creditcard.csv>, verified: 284,807 × 31, 492 frauds — see
 `data/README.md`). To download it yourself:
 ```powershell
@@ -23,12 +24,14 @@ curl -L -o data/raw/creditcard.csv https://storage.googleapis.com/download.tenso
 ```
 data/raw/creditcard.csv        dataset          data/README.md   source, checksum, licence
 notebooks/Credit_Card_Fraud_Detection.ipynb     executed notebook (generates every figure/table)
-notebooks/build_notebook.py    script that writes the notebook
+notebooks/build_notebook.py    script that writes the notebook (cell_comments.py holds the explanations and comments)
 src/  data_loader · preprocessing · visualization · outlier_detection · classification · clustering ·
-      association_rules · evaluation · utils
-app/app.py                     Streamlit GUI (10 pages)
+      regularization (hyper-parameter search) · association_rules · evaluation · utils
+app/app.py                     Streamlit GUI (8 pages)
+data/sample/                   demo CSV files to drag and drop into the app
 outputs/figures  tables  models  results       generated outputs
 report/Credit_Card_Fraud_Detection_Report.pdf  final report (report/build_report.py rebuilds it)
+report/Streamlit_App_Guide.pdf one-page guide to the app
 tests/test_project.py          23 automated tests (data, leakage, methods, GUI)
 requirements.txt
 ```
@@ -59,8 +62,10 @@ python report/build_report.py
 ```powershell
 streamlit run app/app.py
 ```
-Open <http://localhost:8501>, go to **Dataset Explorer**, click **Load default dataset** (or upload a CSV with the same
-columns), then use the analysis pages. Each page has parameters, a **Run** button, metrics, plots, an output table and CSV
+Online version: <https://credit-card-fraud-detection-dm.streamlit.app>
+
+Locally open <http://localhost:8501>. On the **Start** page click **Load demo file**, or drag in
+`data/sample/demo_transactions.csv` (or any CSV with the same columns), then use the analysis pages. Each page has parameters, a **Run** button, metrics, plots, an output table and CSV
 downloads (processed data, predictions, anomalies, clusters, rules, evaluation).
 
 ## 9. Algorithms

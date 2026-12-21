@@ -130,32 +130,49 @@ def test_metrics_are_correct():
 
 
 # ------------------------------------------------------------------------------------------- GUI (Streamlit AppTest)
-@needs_data
-@pytest.mark.parametrize("page,button", [
-    ("Classification", "Run classification"), ("Outlier Detection", "Run detection"), ("Anomaly Detection", "Run detection"),
-    ("Clustering", "Run clustering"), ("Association Rules", "Run Apriori"), ("Data Preprocessing", "Run preprocessing")])
-def test_gui_pages_run(page, button, small):
+DEMO = ROOT / "data" / "sample" / "demo_transactions.csv"
+
+
+def _app_with_demo():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=900)
-    sample = pd.concat([small[0].assign(Class=small[2]), small[1].assign(Class=small[3])])
-    at.session_state["df"], at.session_state["df_name"] = sample, "test sample"
+    at.session_state["df"], at.session_state["df_name"] = pd.read_csv(DEMO), "demo"
     at.run()
+    return at
+
+
+@pytest.mark.skipif(not DEMO.exists(), reason="demo CSV missing")
+@pytest.mark.parametrize("page,button", [
+    ("🔎 Check Transactions", "▶️ Check transactions"), ("🧠 Train a Model", "▶️ Train and test"),
+    ("⚠️ Unusual Transactions", "▶️ Find unusual transactions"), ("🧩 Groups (Clustering)", "▶️ Make groups"),
+    ("🔗 Patterns (Apriori)", "▶️ Find patterns")])
+def test_gui_pages_run(page, button):
+    at = _app_with_demo()
     at.sidebar.radio[0].set_value(page).run()
-    if page == "Classification":
+    if page == "🧠 Train a Model":
         at.selectbox[0].set_value("Logistic Regression").run()
-    if page == "Clustering":
-        at.number_input[0].set_value(2000).run()
     next(b for b in at.button if b.label == button).click().run()
     assert not at.exception, at.exception
     assert not at.error, [e.value for e in at.error]
     assert len(at.dataframe) >= 1
 
 
-@needs_data
-def test_gui_rejects_invalid_upload():
+@pytest.mark.skipif(not DEMO.exists(), reason="demo CSV missing")
+def test_gui_static_pages_and_demo_button():
     from streamlit.testing.v1 import AppTest
     at = AppTest.from_file(str(ROOT / "app" / "app.py"), default_timeout=300)
     at.run()
-    for p in ["Dashboard", "Dataset Explorer", "Model Comparison", "About Project"]:
+    next(b for b in at.button if b.label.startswith("📂 Load demo")).click().run()
+    assert len(at.session_state["df"]) == 1095
+    assert any("1,095 transactions" in x.value for x in at.sidebar.success)      # sidebar shows the loaded file
+    assert not any("No data loaded" in x.value for x in at.sidebar.info)
+    for p in ["📊 Results", "ℹ️ About", "🏠 Start"]:
         at.sidebar.radio[0].set_value(p).run()
         assert not at.exception, (p, at.exception)
+
+
+@pytest.mark.skipif(not DEMO.exists(), reason="demo CSV missing")
+def test_demo_csv_is_from_test_split_only(data):
+    Xtr, _, _, _ = pp.split(data)
+    demo = pd.read_csv(DEMO)
+    assert len(demo.merge(Xtr, on=pp.FEATURES)) == 0

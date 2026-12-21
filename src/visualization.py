@@ -198,7 +198,7 @@ def metric_bars(table: pd.DataFrame, metrics, title: str, colors=None):
     ax.set_xticks(xs + bw * (len(names) - 1) / 2, metrics)
     ax.set_ylim(0, 1.05)
     ax.set_title(title)
-    ax.legend(ncol=min(4, len(names)), fontsize=8, loc="lower left")
+    ax.legend(ncol=min(5, len(names)), fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.09))
     return fig
 
 
