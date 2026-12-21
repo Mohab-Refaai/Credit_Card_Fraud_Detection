@@ -214,8 +214,8 @@ elif page == "🔎 Check Transactions":
                 with b:
                     fig, ax = plt.subplots(figsize=(6, 3.8))
                     y = df[U.TARGET].to_numpy()
-                    ax.hist(proba[y == 0], bins=40, color=U.BLUE, alpha=0.6, label="actually legitimate", log=True)
-                    ax.hist(proba[y == 1], bins=40, color=U.ORANGE, alpha=0.8, label="actually fraud", log=True)
+                    ax.hist(proba[y == 0], bins=np.linspace(0, 1, 41), color=U.BLUE, alpha=0.6, label="actually legitimate", log=True)
+                    ax.hist(proba[y == 1], bins=np.linspace(0, 1, 41), color=U.ORANGE, alpha=0.8, label="actually fraud", log=True)
                     ax.axvline(thr, color="black", ls="--", label="threshold")
                     ax.set(xlabel="fraud probability", ylabel="transactions (log)", title="Fraud probability by actual class")
                     ax.legend(fontsize=8)
