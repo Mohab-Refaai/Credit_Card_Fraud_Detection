@@ -235,8 +235,8 @@ def build():
             "https://github.com/Mohab-Refaai/Credit_Card_Fraud_Detection, with instructions to download the dataset.")]
 
     # ================================================================ SECTION 4
-    S += [Paragraph("Section 4 - What we found", H1), Paragraph("First attempt: finding fraud without labels", H2),
-          P("We started with the simplest idea: a fraud should look unusual. The Standard Deviation, IQR and Z-Score methods give each transaction a "
+    S += [Paragraph("Section 4 - What we found", H1), Paragraph("Outlier detection: finding fraud without labels", H2),
+          P("The idea here is that a fraud often looks unusual. The Standard Deviation, IQR and Z-Score methods give each transaction a "
             "score, and we flag the most unusual 1 %. We added two machine-learning detectors, Isolation Forest and Local Outlier Factor (LOF), for "
             "comparison. The labels were used only afterwards, to check the result.")]
     o = ot[["method", "flagged", "precision_vs_fraud", "recall_vs_fraud", "f1_vs_fraud", "roc_auc_score", "pr_auc_score"]]
@@ -244,9 +244,9 @@ def build():
     bo, sd = ot.loc[ot.f1_vs_fraud.idxmax()], ot.set_index("method").loc["Standard Deviation"]
     S += [P(f"The methods do rank frauds high (AUC {ot.roc_auc_score.min():.2f} to {ot.roc_auc_score.max():.2f}), and the Standard Deviation method alone "
             f"catches {sd.recall_vs_fraud * 100:.0f} % of them. But most alerts are false: the best F1 is only {bo.f1_vs_fraud:.2f} ({bo.method}). "
-            "<b>Lesson: unusual does not mean fraud.</b> We needed models that learn from the labels."),
-          Paragraph("Second attempt: learning from the labels", H2),
-          P("We trained four classifiers. Because fraud is so rare, we tried each one with no correction, class weights, SMOTE and undersampling, and "
+            "<b>Lesson: unusual does not mean fraud.</b> These methods are good for pointing at transactions to review, not for deciding alone."),
+          Paragraph("Classification: learning from the labels", H2),
+          P("Classification uses the labels, so the models learn what fraud looks like. We trained four classifiers. Because fraud is so rare, we tried each one with no correction, class weights, SMOTE and undersampling, and "
             "kept the option with the best cross-validation score on the training data.")]
     ax = T("classification_all_experiments.csv")
     ir = [["Model", "No correction", "Class weights", "SMOTE", "Undersampling"]]
